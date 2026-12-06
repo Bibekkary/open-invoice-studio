@@ -187,3 +187,73 @@ document.addEventListener(
   "DOMContentLoaded",
   initialiseApplication
 );
+
+// Sidebar navigation
+function initialiseSidebarNavigation() {
+
+  const navLinks = document.querySelectorAll(".nav-link");
+  const mainContent = document.querySelector(".main-content");
+  const pageHeading = document.querySelector(".topbar h1");
+  const breadcrumb = document.querySelector(".breadcrumb");
+
+  const dashboardSections = mainContent.querySelectorAll(
+    ".welcome-section, .stats-grid, .content-section"
+  );
+
+  const footer = mainContent.querySelector(".main-footer");
+
+  const pageView = document.createElement("section");
+  pageView.className = "content-section";
+  pageView.id = "pageView";
+  pageView.hidden = true;
+
+  mainContent.insertBefore(pageView, footer);
+
+  navLinks.forEach(link => {
+
+    link.addEventListener("click", function(event) {
+
+      event.preventDefault();
+
+      const label = Array.from(this.childNodes)
+        .filter(node => node.nodeType === Node.TEXT_NODE)
+        .map(node => node.textContent)
+        .join("")
+        .trim();
+
+      navLinks.forEach(item => {
+        item.classList.remove("active");
+      });
+
+      this.classList.add("active");
+
+      pageHeading.textContent = label;
+      breadcrumb.textContent = "Workspace / " + label;
+
+      const isDashboard = label === "Dashboard";
+
+      dashboardSections.forEach(section => {
+        section.hidden = !isDashboard;
+      });
+
+      pageView.hidden = isDashboard;
+
+      if (!isDashboard) {
+        pageView.innerHTML = "";
+
+        const heading = document.createElement("h2");
+        heading.textContent = label;
+
+        const description = document.createElement("p");
+        description.textContent =
+          "This section is ready for development.";
+
+        pageView.appendChild(heading);
+        pageView.appendChild(description);
+      }
+
+    });
+
+  });
+
+}
