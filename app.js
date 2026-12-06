@@ -143,6 +143,7 @@ function showPage(pageName, title = pageName) {
     else if (pageName === "Invoices") renderInvoicesPage(pageView);
     else if (pageName === "Payments") renderPaymentsPage(pageView);
     else if (pageName === "Expenses") renderExpensesPage(pageView);
+    else if (pageName === "Reports") renderReportsPage(pageView);
     else if (pageName === "Business Settings") renderBusinessSettings(pageView);
     else {
       const h2 = document.createElement("h2");
@@ -594,6 +595,152 @@ function renderExpensesPage(container) {
       showPage("Expenses");
     });
   });
+}
+
+/* BUSINESS REPORTS */
+function renderReportsPage(container) {
+  const allDates = [
+    ...AppState.invoices.map(item => item.date),
+    ...AppState.expenses.map(item => item.date),
+    ...AppState.invoices.flatMap(invoice => (Array.isArray(invoice.payments) ? invoice.payments : []).map(payment => payment.date))
+  ].filter(Boolean).sort();
+  const earliest = allDates[0] || new Date().toISOString().slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10);
+
+  container.innerHTML = `
+    <div class="section-heading reports-heading">
+      <div><h2>Business Reports</h2><p>Review sales, collections, outstanding balances and business expenses.</p></div>
+      <div class="reports-actions"><button type="button" class="primary-button" id="exportReportsBtn">Export CSV</button><button type="button" id="printReportsBtn">Print Report</button></div>
+    </div>
+    <section class="reports-filter-panel">
+      <div class="reports-filter-fields">
+        <label for="reportStartDate">From date</label><input id="reportStartDate" type="date" value="${escapeHTML(earliest)}">
+        <label for="reportEndDate">To date</label><input id="reportEndDate" type="date" value="${today}">
+        <button type="button" class="primary-button" id="applyReportFilterBtn">Apply Filter</button>
+        <button type="button" id="resetReportFilterBtn">All Dates</button>
+      </div>
+      <p class="reports-filter-note">Reports use invoice dates for sales, actual payment dates for collections, and expense dates for spending.</p>
+    </section>
+    <div id="reportsContent" aria-live="polite"></div>`;
+
+  const content = document.getElementById("reportsContent");
+  const startInput = document.getElementById("reportStartDate");
+  const endInput = document.getElementById("reportEndDate");
+
+  function renderFilteredReports() {
+    const start = startInput.value;
+    const end = endInput.value;
+    if (start && end && start > end) {
+      alert("The From date cannot be later than the To date.");
+      return;
+    }
+    const inRange = date => Boolean(date) && (!start || date >= start) && (!end || date <= end);
+    const invoices = AppState.invoices.filter(invoice => inRange(invoice.date));
+    const expenses = AppState.expenses.filter(expense => inRange(expense.date));
+    const payments = AppState.invoices.flatMap(invoice =>
+      (Array.isArray(invoice.payments) ? invoice.payments : []).map(payment => ({
+        ...payment, invoiceNumber: invoice.number, customerName: invoice.customerName
+      }))
+    ).filter(payment => inRange(payment.date));
+
+    const sales = invoices.reduce((sum, invoice) => sum + (Number(invoice.total) || 0), 0);
+    const collections = payments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
+    const spending = expenses.reduce((sum, expense) => sum + (Number(expense.amount) || 0), 0);
+    const outstanding = invoices.reduce((sum, invoice) => sum + getInvoiceDue(invoice), 0);
+    const netCash = collections - spending;
+
+    const categoryTotals = {};
+    expenses.forEach(expense => {
+      const category = expense.category || "Uncategorised";
+      categoryTotals[category] = (categoryTotals[category] || 0) + (Number(expense.amount) || 0);
+    });
+    const categoryRows = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1]);
+
+    const monthMap = {};
+    invoices.forEach(invoice => {
+      const month = String(invoice.date || "").slice(0, 7);
+      if (!month) return;
+      monthMap[month] ||= { sales: 0, received: 0, expenses: 0 };
+      monthMap[month].sales += Number(invoice.total) || 0;
+    });
+    payments.forEach(payment => {
+      const month = String(payment.date || "").slice(0, 7);
+      if (!month) return;
+      monthMap[month] ||= { sales: 0, received: 0, expenses: 0 };
+      monthMap[month].received += Number(payment.amount) || 0;
+    });
+    expenses.forEach(expense => {
+      const month = String(expense.date || "").slice(0, 7);
+      if (!month) return;
+      monthMap[month] ||= { sales: 0, received: 0, expenses: 0 };
+      monthMap[month].expenses += Number(expense.amount) || 0;
+    });
+    const monthlyRows = Object.entries(monthMap).sort((a, b) => b[0].localeCompare(a[0]));
+    const dateLabel = start || end ? `${start || "Beginning"} to ${end || "Today"}` : "All recorded dates";
+
+    content.innerHTML = `
+      <div class="reports-summary-grid">
+        <article class="reports-summary-card"><span>Sales Invoiced</span><strong>${CurrencyManager.format(sales)}</strong><small>${invoices.length} invoice(s)</small></article>
+        <article class="reports-summary-card"><span>Payments Received</span><strong>${CurrencyManager.format(collections)}</strong><small>${payments.length} transaction(s)</small></article>
+        <article class="reports-summary-card"><span>Outstanding on Selected Invoices</span><strong>${CurrencyManager.format(outstanding)}</strong><small>Current unpaid balance</small></article>
+        <article class="reports-summary-card"><span>Expenses Recorded</span><strong>${CurrencyManager.format(spending)}</strong><small>${expenses.length} expense(s)</small></article>
+        <article class="reports-summary-card"><span>Net Cash Flow</span><strong>${CurrencyManager.format(netCash)}</strong><small>Received minus expenses</small></article>
+      </div>
+      <div class="reports-period-label">Showing: ${escapeHTML(dateLabel)}</div>
+      <section class="reports-panel"><div class="reports-panel-heading"><h3>Monthly Summary</h3><p>Sales are grouped by invoice date; receipts and expenses by transaction date.</p></div>
+        <div class="table-container"><table><thead><tr><th>Month</th><th>Sales Invoiced</th><th>Payments Received</th><th>Expenses</th><th>Net Cash Flow</th></tr></thead><tbody>
+        ${monthlyRows.length ? monthlyRows.map(([month, values]) => `<tr><td>${escapeHTML(month)}</td><td>${CurrencyManager.format(values.sales)}</td><td>${CurrencyManager.format(values.received)}</td><td>${CurrencyManager.format(values.expenses)}</td><td>${CurrencyManager.format(values.received - values.expenses)}</td></tr>`).join("") : `<tr><td colspan="5" class="empty-state">No transactions in this date range.</td></tr>`}
+        </tbody></table></div>
+      </section>
+      <section class="reports-panel"><div class="reports-panel-heading"><h3>Expenses by Category</h3><p>Where the recorded business spending went.</p></div>
+        <div class="table-container"><table><thead><tr><th>Category</th><th>Number of Expenses</th><th>Total Amount</th><th>Share of Expenses</th></tr></thead><tbody>
+        ${categoryRows.length ? categoryRows.map(([category, amount]) => {
+          const count = expenses.filter(expense => (expense.category || "Uncategorised") === category).length;
+          const share = spending > 0 ? amount / spending * 100 : 0;
+          return `<tr><td>${escapeHTML(category)}</td><td>${count}</td><td>${CurrencyManager.format(amount)}</td><td>${share.toFixed(1)}%</td></tr>`;
+        }).join("") : `<tr><td colspan="4" class="empty-state">No expenses in this date range.</td></tr>`}
+        </tbody></table></div>
+      </section>
+      <section class="reports-panel"><div class="reports-panel-heading"><h3>Invoice Status</h3><p>Current payment status of invoices issued in the selected period.</p></div>
+        <div class="table-container"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Invoice Total</th><th>Received</th><th>Balance Due</th><th>Status</th></tr></thead><tbody>
+        ${invoices.length ? invoices.slice().sort((a,b) => String(b.date || "").localeCompare(String(a.date || ""))).map(invoice => {
+          const paid = Number(invoice.paid) || 0;
+          const due = getInvoiceDue(invoice);
+          const status = due <= 0 ? "Paid" : paid > 0 ? "Partially Paid" : "Unpaid";
+          return `<tr><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.customerName)}</td><td>${escapeHTML(invoice.date || "—")}</td><td>${CurrencyManager.format(invoice.total)}</td><td>${CurrencyManager.format(paid)}</td><td>${CurrencyManager.format(due)}</td><td>${status}</td></tr>`;
+        }).join("") : `<tr><td colspan="7" class="empty-state">No invoices in this date range.</td></tr>`}
+        </tbody></table></div>
+      </section>`;
+
+    const exportButton = document.getElementById("exportReportsBtn");
+    exportButton.onclick = () => {
+      const rows = [
+        ["Report", "Date", "Reference", "Customer / Vendor", "Category / Method", "Amount"],
+        ...invoices.map(invoice => ["Invoice", invoice.date, invoice.number, invoice.customerName, "Sales", Number(invoice.total) || 0]),
+        ...payments.map(payment => ["Payment", payment.date, payment.invoiceNumber, payment.customerName, payment.method || "", Number(payment.amount) || 0]),
+        ...expenses.map(expense => ["Expense", expense.date, expense.reference || "", expense.vendor || "", expense.category || "", Number(expense.amount) || 0])
+      ];
+      const csv = rows.map(row => row.map(value => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `open-invoice-studio-report-${start || "all"}-to-${end || "all"}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    };
+  }
+
+  document.getElementById("applyReportFilterBtn").addEventListener("click", renderFilteredReports);
+  document.getElementById("resetReportFilterBtn").addEventListener("click", () => {
+    startInput.value = "";
+    endInput.value = "";
+    renderFilteredReports();
+  });
+  document.getElementById("printReportsBtn").addEventListener("click", () => window.print());
+  renderFilteredReports();
 }
 
 /* PAYMENT MANAGEMENT */
