@@ -17,6 +17,7 @@ const AppState = {
   invoices: [],
   customers: [],
   products: [],
+  business: { name: "", gstin: "", phone: "", email: "", address: "", state: "" },
   editingCustomerId: null
 };
 
@@ -71,6 +72,7 @@ function loadApplicationData() {
   AppState.invoices = StorageManager.load("invoices", []);
   AppState.customers = StorageManager.load("customers", []);
   AppState.products = StorageManager.load("products", []);
+  AppState.business = StorageManager.load("business", AppState.business);
 }
 
 function saveApplicationData() {
@@ -78,6 +80,7 @@ function saveApplicationData() {
   StorageManager.save("invoices", AppState.invoices);
   StorageManager.save("customers", AppState.customers);
   StorageManager.save("products", AppState.products);
+  StorageManager.save("business", AppState.business);
 }
 
 function updateDashboard() {
@@ -116,6 +119,7 @@ function showPage(pageName, title = pageName) {
 
   const isDashboard = pageName === "Dashboard";
   const isCustomers = pageName === "Customers";
+  const isBusinessSettings = pageName === "Business Settings";
 
   dashboardSections.forEach(section => { section.hidden = !isDashboard; });
   if (customerPage) customerPage.hidden = !isCustomers;
@@ -134,6 +138,7 @@ function showPage(pageName, title = pageName) {
     pageView.innerHTML = "";
     if (pageName === "Create Invoice") renderInvoiceForm(pageView);
     else if (pageName === "Invoices") renderInvoicesPage(pageView);
+    else if (pageName === "Business Settings") renderBusinessSettings(pageView);
     else {
       const h2 = document.createElement("h2");
       h2.textContent = title;
@@ -352,6 +357,7 @@ function renderInvoiceForm(container) {
       updateInvoiceTotals();
     }
   });
+  if (AppState.business.state) document.getElementById("sellerState").value = AppState.business.state;
   document.getElementById("sellerState").addEventListener("change", updateInvoiceTotals);
   document.getElementById("buyerState").addEventListener("change", updateInvoiceTotals);
   document.getElementById("invoiceForm").addEventListener("submit", saveInvoiceFromForm);
@@ -457,6 +463,7 @@ function saveInvoiceFromForm(event) {
     customerName: customer.name,
     customerGSTIN: customer.taxId || "",
     customerAddress: customer.address || "",
+    sellerBusiness: { ...AppState.business },
     sellerState, buyerState, lines, ...totals,
     paid: 0,
     notes: document.getElementById("invoiceNotes").value.trim(),
@@ -552,7 +559,8 @@ function printInvoice(invoiceId) {
       @media print{.print{display:none}body{padding:0}}
     </style></head><body>
     <button class="print" onclick="window.print()">Print / Save as PDF</button>
-    <h1>GST TAX INVOICE</h1><p class="muted">Open Invoice Studio</p>
+    <h1>GST TAX INVOICE</h1><h2>${escapeHTML(invoice.sellerBusiness?.name || "Open Invoice Studio")}</h2>
+    <p>${escapeHTML(invoice.sellerBusiness?.address || "")}${invoice.sellerBusiness?.phone ? "<br>Phone: " + escapeHTML(invoice.sellerBusiness.phone) : ""}${invoice.sellerBusiness?.email ? "<br>Email: " + escapeHTML(invoice.sellerBusiness.email) : ""}<br>GSTIN: ${escapeHTML(invoice.sellerBusiness?.gstin || "—")}</p>
     <p><strong>Invoice:</strong> ${escapeHTML(invoice.number)}<br><strong>Date:</strong> ${escapeHTML(invoice.date)}<br><strong>Due:</strong> ${escapeHTML(invoice.dueDate || "—")}</p>
     <h3>Bill To</h3><p>${escapeHTML(invoice.customerName)}<br>${escapeHTML(invoice.customerAddress)}<br>GSTIN: ${escapeHTML(invoice.customerGSTIN || "—")}</p>
     <p><strong>Place of supply:</strong> ${escapeHTML(invoice.buyerState)}</p>
@@ -563,6 +571,42 @@ function printInvoice(invoiceId) {
     <p style="margin-top:60px;text-align:right">Authorised Signature</p>
     </body></html>`);
   printWindow.document.close();
+}
+
+
+/* BUSINESS SETTINGS */
+
+function renderBusinessSettings(container) {
+  const business = AppState.business || {};
+  const states = INDIAN_STATES.map(state => `<option value="${escapeHTML(state)}" ${business.state === state ? "selected" : ""}>${escapeHTML(state)}</option>`).join("");
+  container.innerHTML = `
+    <div class="section-heading"><h2>Business Settings</h2><p>Add your business details. These will appear on newly created invoices.</p></div>
+    <form id="businessSettingsForm" class="invoice-form-grid">
+      <div><label for="businessName">Business / Legal Name *</label><input id="businessName" maxlength="120" required value="${escapeHTML(business.name || "")}" placeholder="Your business name"></div>
+      <div><label for="businessGSTIN">GSTIN</label><input id="businessGSTIN" maxlength="15" value="${escapeHTML(business.gstin || "")}" placeholder="15-character GSTIN"></div>
+      <div><label for="businessPhone">Phone</label><input id="businessPhone" maxlength="20" value="${escapeHTML(business.phone || "")}" placeholder="Business phone"></div>
+      <div><label for="businessEmail">Email</label><input id="businessEmail" type="email" maxlength="120" value="${escapeHTML(business.email || "")}" placeholder="Business email"></div>
+      <div><label for="businessState">Business State *</label><select id="businessState" required><option value="">Select state</option>${states}</select></div>
+      <div class="full-width"><label for="businessAddress">Business Address</label><textarea id="businessAddress" rows="3" maxlength="500" placeholder="Full business address">${escapeHTML(business.address || "")}</textarea></div>
+      <div class="invoice-actions full-width"><button type="submit" class="primary-button">Save Business Details</button></div>
+    </form>`;
+  document.getElementById("businessSettingsForm").addEventListener("submit", event => {
+    event.preventDefault();
+    AppState.business = {
+      name: document.getElementById("businessName").value.trim(),
+      gstin: document.getElementById("businessGSTIN").value.trim().toUpperCase(),
+      phone: document.getElementById("businessPhone").value.trim(),
+      email: document.getElementById("businessEmail").value.trim(),
+      state: document.getElementById("businessState").value,
+      address: document.getElementById("businessAddress").value.trim()
+    };
+    if (AppState.business.gstin && !/^[0-9A-Z]{15}$/.test(AppState.business.gstin)) {
+      alert("Please enter a valid 15-character GSTIN, or leave it blank.");
+      return;
+    }
+    saveApplicationData();
+    alert("Business details saved. They will appear on new invoices.");
+  });
 }
 
 /* START APPLICATION */
