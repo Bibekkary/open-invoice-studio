@@ -198,6 +198,8 @@ function initialiseSidebarNavigation() {
   const pageHeading = document.querySelector(".topbar h1");
   const breadcrumb = document.querySelector(".breadcrumb");
 
+  const customerPage = document.getElementById("customerPage");
+
   const dashboardSections = mainContent.querySelectorAll(
     ".welcome-section, .stats-grid, .content-section"
   );
@@ -233,14 +235,21 @@ function initialiseSidebarNavigation() {
       breadcrumb.textContent = "Workspace / " + label;
 
       const isDashboard = label === "Dashboard";
+      const isCustomers = label === "Customers";
 
+      // Show or hide dashboard sections
       dashboardSections.forEach(section => {
         section.hidden = !isDashboard;
       });
 
-      pageView.hidden = isDashboard;
+      // Show Customer Management page
+      customerPage.hidden = !isCustomers;
 
-      if (!isDashboard) {
+      // Show generic placeholder for unfinished sections
+      pageView.hidden = isDashboard || isCustomers;
+
+      if (!isDashboard && !isCustomers) {
+
         pageView.innerHTML = "";
 
         const heading = document.createElement("h2");
