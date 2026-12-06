@@ -629,3 +629,24 @@ a:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* FIX CUSTOMER PAGE BUTTON VISIBILITY */
+
+#addCustomerBtn {
+  display: inline-block !important;
+  background-color: #167653 !important;
+  color: #ffffff !important;
+  border: none !important;
+  padding: 12px 20px !important;
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+#addCustomerBtn:hover {
+  background-color: #105b40 !important;
+  color: #ffffff !important;
+}
