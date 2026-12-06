@@ -1404,3 +1404,24 @@ a:focus-visible {
     width: 100%;
   }
 }
+
+/* Fix Business Settings save button visibility */
+.settings-save-bar .primary-button,
+.settings-save-bar button,
+button.primary-button {
+    background: #167653 !important;
+    color: #ffffff !important;
+    border: 1px solid #167653 !important;
+    padding: 12px 24px !important;
+    border-radius: 8px !important;
+    font-weight: 700 !important;
+    cursor: pointer !important;
+    opacity: 1 !important;
+    min-height: 44px;
+}
+
+.settings-save-bar .primary-button:hover,
+.settings-save-bar button:hover,
+button.primary-button:hover {
+    background: #105b40 !important;
+}
