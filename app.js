@@ -138,6 +138,7 @@ function showPage(pageName, title = pageName) {
     pageView.innerHTML = "";
     if (pageName === "Create Invoice") renderInvoiceForm(pageView);
     else if (pageName === "Invoices") renderInvoicesPage(pageView);
+    else if (pageName === "Payments") renderPaymentsPage(pageView);
     else if (pageName === "Business Settings") renderBusinessSettings(pageView);
     else {
       const h2 = document.createElement("h2");
@@ -511,6 +512,108 @@ function renderInvoicesPage(container) {
   tbody.addEventListener("click", event => {
     const button = event.target.closest("[data-view-invoice]");
     if (button) printInvoice(button.dataset.viewInvoice);
+  });
+}
+
+
+
+/* PAYMENT MANAGEMENT */
+function getInvoiceDue(invoice) {
+  return Math.max(0, (Number(invoice.total) || 0) - (Number(invoice.paid) || 0));
+}
+
+function renderPaymentsPage(container) {
+  const outstandingInvoices = AppState.invoices.filter(invoice => getInvoiceDue(invoice) > 0);
+  const allPayments = AppState.invoices.flatMap(invoice =>
+    (Array.isArray(invoice.payments) ? invoice.payments : []).map(payment => ({
+      ...payment,
+      invoiceNumber: invoice.number,
+      customerName: invoice.customerName
+    }))
+  ).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  const totalReceived = AppState.invoices.reduce((sum, invoice) => sum + (Number(invoice.paid) || 0), 0);
+  const totalOutstanding = AppState.invoices.reduce((sum, invoice) => sum + getInvoiceDue(invoice), 0);
+  const today = new Date().toISOString().slice(0, 10);
+
+  container.innerHTML = `
+    <div class="section-heading payments-heading"><div><h2>Payments</h2><p>Record customer payments and track outstanding invoice balances.</p></div></div>
+    <div class="payments-summary-grid">
+      <div class="payments-summary-card"><span>Total Received</span><strong>${CurrencyManager.format(totalReceived)}</strong></div>
+      <div class="payments-summary-card"><span>Outstanding Balance</span><strong>${CurrencyManager.format(totalOutstanding)}</strong></div>
+      <div class="payments-summary-card"><span>Recorded Transactions</span><strong>${allPayments.length}</strong></div>
+    </div>
+    <section class="payment-panel">
+      <div class="payment-panel-heading"><h3>Record a Payment</h3><p>Record money actually received from a customer.</p></div>
+      ${outstandingInvoices.length ? `
+      <form id="recordPaymentForm" class="payment-form">
+        <div class="payment-form-grid">
+          <label>Invoice<select id="paymentInvoice" required>
+            <option value="">Select an outstanding invoice</option>
+            ${outstandingInvoices.map(invoice => `<option value="${escapeHTML(invoice.id)}">${escapeHTML(invoice.number)} — ${escapeHTML(invoice.customerName)} (Due: ${CurrencyManager.format(getInvoiceDue(invoice))})</option>`).join("")}
+          </select></label>
+          <label>Payment Amount (₹)<input id="paymentAmount" type="number" min="0.01" step="0.01" placeholder="Enter amount" required></label>
+          <label>Payment Date<input id="paymentDate" type="date" value="${today}" required></label>
+          <label>Payment Method<select id="paymentMethod" required><option value="">Select method</option><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Card</option><option>Cheque</option><option>Other</option></select></label>
+          <label class="payment-reference-field">Transaction / Reference ID <span>(optional)</span><input id="paymentReference" type="text" maxlength="100" placeholder="e.g. UPI transaction ID"></label>
+          <label class="payment-reference-field">Notes <span>(optional)</span><input id="paymentNotes" type="text" maxlength="250" placeholder="Additional payment details"></label>
+        </div>
+        <div id="paymentDueHint" class="payment-due-hint">Select an invoice to see its outstanding balance.</div>
+        <div class="payment-form-actions"><button class="primary-button" type="submit">Save Payment</button></div>
+      </form>` : `<div class="payment-empty-state">${AppState.invoices.length ? "There are no outstanding invoices. All invoices are fully paid." : "No invoices found. Create an invoice before recording a payment."}</div>`}
+    </section>
+    <section class="payment-panel">
+      <div class="payment-panel-heading"><h3>Outstanding Invoices</h3><p>Invoices that still have a balance due.</p></div>
+      <div class="table-container"><table class="payments-table"><thead><tr><th>Invoice</th><th>Customer</th><th>Invoice Amount</th><th>Received</th><th>Balance Due</th><th>Status</th></tr></thead><tbody>
+      ${outstandingInvoices.length ? outstandingInvoices.map(invoice => {
+        const paid = Number(invoice.paid) || 0;
+        const due = getInvoiceDue(invoice);
+        const status = paid > 0 ? "Partially Paid" : "Unpaid";
+        return `<tr><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.customerName)}</td><td>${CurrencyManager.format(invoice.total)}</td><td>${CurrencyManager.format(paid)}</td><td>${CurrencyManager.format(due)}</td><td><span class="payment-status-pill ${paid > 0 ? "partial" : "unpaid"}">${status}</span></td></tr>`;
+      }).join("") : `<tr><td colspan="6" class="empty-state">No outstanding invoices.</td></tr>`}
+      </tbody></table></div>
+    </section>
+    <section class="payment-panel">
+      <div class="payment-panel-heading"><h3>Payment History</h3><p>Payments recorded through this section.</p></div>
+      <div class="table-container"><table class="payments-table"><thead><tr><th>Date</th><th>Invoice</th><th>Customer</th><th>Method</th><th>Reference</th><th>Amount</th></tr></thead><tbody>
+      ${allPayments.length ? allPayments.map(payment => `<tr><td>${escapeHTML(payment.date || "—")}</td><td>${escapeHTML(payment.invoiceNumber)}</td><td>${escapeHTML(payment.customerName)}</td><td>${escapeHTML(payment.method || "—")}</td><td>${escapeHTML(payment.reference || "—")}</td><td>${CurrencyManager.format(payment.amount)}</td></tr>`).join("") : `<tr><td colspan="6" class="empty-state">No payment transactions recorded yet.</td></tr>`}
+      </tbody></table></div>
+    </section>`;
+
+  const invoiceSelect = document.getElementById("paymentInvoice");
+  const amountInput = document.getElementById("paymentAmount");
+  const dueHint = document.getElementById("paymentDueHint");
+  invoiceSelect?.addEventListener("change", () => {
+    const invoice = AppState.invoices.find(item => item.id === invoiceSelect.value);
+    const due = invoice ? getInvoiceDue(invoice) : 0;
+    amountInput.max = due || "";
+    dueHint.textContent = invoice ? `Outstanding balance for ${invoice.number}: ${CurrencyManager.format(due)}` : "Select an invoice to see its outstanding balance.";
+  });
+
+  document.getElementById("recordPaymentForm")?.addEventListener("submit", event => {
+    event.preventDefault();
+    const invoice = AppState.invoices.find(item => item.id === invoiceSelect.value);
+    if (!invoice) return alert("Please select an invoice.");
+    const amount = Number(amountInput.value);
+    const due = getInvoiceDue(invoice);
+    if (!Number.isFinite(amount) || amount <= 0) return alert("Enter a payment amount greater than zero.");
+    if (amount > due + 0.000001) return alert(`Payment cannot exceed the outstanding balance of ${CurrencyManager.format(due)}.`);
+    const payment = {
+      id: makeId(),
+      amount: Math.round(amount * 100) / 100,
+      date: document.getElementById("paymentDate").value,
+      method: document.getElementById("paymentMethod").value,
+      reference: document.getElementById("paymentReference").value.trim(),
+      notes: document.getElementById("paymentNotes").value.trim(),
+      createdAt: new Date().toISOString()
+    };
+    if (!payment.date || !payment.method) return alert("Please enter the payment date and method.");
+    invoice.payments = Array.isArray(invoice.payments) ? invoice.payments : [];
+    invoice.payments.push(payment);
+    invoice.paid = Math.round(((Number(invoice.paid) || 0) + payment.amount) * 100) / 100;
+    saveApplicationData();
+    updateDashboard();
+    alert(`Payment of ${CurrencyManager.format(payment.amount)} recorded successfully.`);
+    showPage("Payments");
   });
 }
 
