@@ -17,6 +17,7 @@ const AppState = {
   invoices: [],
   customers: [],
   products: [],
+  expenses: [],
   business: { name: "", gstin: "", phone: "", email: "", address: "", state: "", logo: "", bankAccountName: "", bankName: "", accountNumber: "", ifsc: "", upiId: "" },
   editingCustomerId: null
 };
@@ -72,6 +73,7 @@ function loadApplicationData() {
   AppState.invoices = StorageManager.load("invoices", []);
   AppState.customers = StorageManager.load("customers", []);
   AppState.products = StorageManager.load("products", []);
+  AppState.expenses = StorageManager.load("expenses", []);
   AppState.business = StorageManager.load("business", AppState.business);
 }
 
@@ -80,6 +82,7 @@ function saveApplicationData() {
   StorageManager.save("invoices", AppState.invoices);
   StorageManager.save("customers", AppState.customers);
   StorageManager.save("products", AppState.products);
+  StorageManager.save("expenses", AppState.expenses);
   StorageManager.save("business", AppState.business);
 }
 
@@ -139,6 +142,7 @@ function showPage(pageName, title = pageName) {
     if (pageName === "Create Invoice") renderInvoiceForm(pageView);
     else if (pageName === "Invoices") renderInvoicesPage(pageView);
     else if (pageName === "Payments") renderPaymentsPage(pageView);
+    else if (pageName === "Expenses") renderExpensesPage(pageView);
     else if (pageName === "Business Settings") renderBusinessSettings(pageView);
     else {
       const h2 = document.createElement("h2");
@@ -516,6 +520,81 @@ function renderInvoicesPage(container) {
 }
 
 
+
+/* EXPENSE MANAGEMENT */
+function renderExpensesPage(container) {
+  const totalExpenses = AppState.expenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const thisMonth = new Date().toISOString().slice(0, 7);
+  const monthlyExpenses = AppState.expenses
+    .filter(item => String(item.date || "").slice(0, 7) === thisMonth)
+    .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const today = new Date().toISOString().slice(0, 10);
+  const sortedExpenses = [...AppState.expenses].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+
+  container.innerHTML = `
+    <div class="section-heading expenses-heading">
+      <div><h2>Expenses</h2><p>Record and track your business spending.</p></div>
+    </div>
+    <div class="expenses-summary-grid">
+      <div class="expenses-summary-card"><span>Total Expenses</span><strong>${CurrencyManager.format(totalExpenses)}</strong></div>
+      <div class="expenses-summary-card"><span>This Month</span><strong>${CurrencyManager.format(monthlyExpenses)}</strong></div>
+      <div class="expenses-summary-card"><span>Recorded Expenses</span><strong>${AppState.expenses.length}</strong></div>
+    </div>
+    <section class="expense-panel">
+      <div class="expense-panel-heading"><h3>Record an Expense</h3><p>Enter money spent by your business.</p></div>
+      <form id="expenseForm" class="expense-form">
+        <div class="expense-form-grid">
+          <label>Date<input id="expenseDate" type="date" value="${today}" required></label>
+          <label>Category<select id="expenseCategory" required><option value="">Select category</option><option>Office Supplies</option><option>Rent</option><option>Utilities</option><option>Travel</option><option>Food & Refreshments</option><option>Marketing</option><option>Salary & Wages</option><option>Transport</option><option>Repairs & Maintenance</option><option>Professional Fees</option><option>Taxes & Fees</option><option>Other</option></select></label>
+          <label>Vendor / Paid To<input id="expenseVendor" type="text" maxlength="100" placeholder="Vendor or recipient"></label>
+          <label>Amount (₹)<input id="expenseAmount" type="number" min="0.01" step="0.01" placeholder="Enter amount" required></label>
+          <label>Payment Method<select id="expenseMethod" required><option value="">Select method</option><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Card</option><option>Cheque</option><option>Other</option></select></label>
+          <label>Reference ID <span>(optional)</span><input id="expenseReference" type="text" maxlength="100" placeholder="Transaction or bill number"></label>
+          <label class="expense-description-field">Description / Notes<textarea id="expenseDescription" rows="2" maxlength="300" placeholder="What was this expense for?"></textarea></label>
+        </div>
+        <div class="expense-form-actions"><button class="primary-button" type="submit">Save Expense</button></div>
+      </form>
+    </section>
+    <section class="expense-panel">
+      <div class="expense-panel-heading"><h3>Expense History</h3><p>All expenses recorded in this browser.</p></div>
+      <div class="table-container"><table class="expenses-table"><thead><tr><th>Date</th><th>Category</th><th>Vendor / Paid To</th><th>Description</th><th>Method</th><th>Amount</th><th>Action</th></tr></thead><tbody>
+      ${sortedExpenses.length ? sortedExpenses.map(item => `<tr><td>${escapeHTML(item.date || "—")}</td><td>${escapeHTML(item.category || "—")}</td><td>${escapeHTML(item.vendor || "—")}</td><td>${escapeHTML(item.description || "—")}</td><td>${escapeHTML(item.method || "—")}</td><td>${CurrencyManager.format(item.amount)}</td><td><button type="button" class="expense-delete-button" data-delete-expense="${escapeHTML(item.id)}">Delete</button></td></tr>`).join("") : `<tr><td colspan="7" class="empty-state">No expenses recorded yet.</td></tr>`}
+      </tbody></table></div>
+    </section>`;
+
+  document.getElementById("expenseForm")?.addEventListener("submit", event => {
+    event.preventDefault();
+    const amount = Number(document.getElementById("expenseAmount").value);
+    if (!Number.isFinite(amount) || amount <= 0) return alert("Enter an expense amount greater than zero.");
+    const expense = {
+      id: makeId(),
+      date: document.getElementById("expenseDate").value,
+      category: document.getElementById("expenseCategory").value,
+      vendor: document.getElementById("expenseVendor").value.trim(),
+      amount: Math.round(amount * 100) / 100,
+      method: document.getElementById("expenseMethod").value,
+      reference: document.getElementById("expenseReference").value.trim(),
+      description: document.getElementById("expenseDescription").value.trim(),
+      createdAt: new Date().toISOString()
+    };
+    if (!expense.date || !expense.category || !expense.method) return alert("Please complete the date, category and payment method.");
+    AppState.expenses.push(expense);
+    saveApplicationData();
+    alert(`Expense of ${CurrencyManager.format(expense.amount)} saved successfully.`);
+    showPage("Expenses");
+  });
+
+  container.querySelectorAll("[data-delete-expense]").forEach(button => {
+    button.addEventListener("click", () => {
+      const expense = AppState.expenses.find(item => item.id === button.dataset.deleteExpense);
+      if (!expense) return;
+      if (!confirm(`Delete this expense of ${CurrencyManager.format(expense.amount)}? This cannot be undone.`)) return;
+      AppState.expenses = AppState.expenses.filter(item => item.id !== expense.id);
+      saveApplicationData();
+      showPage("Expenses");
+    });
+  });
+}
 
 /* PAYMENT MANAGEMENT */
 function getInvoiceDue(invoice) {
