@@ -1088,3 +1088,319 @@ a:focus-visible {
     margin-left: 0;
   }
 }
+
+
+/* ==========================================
+   BUSINESS SETTINGS — CLEAN CARD LAYOUT
+   Append this block to the END of style.css
+   ========================================== */
+
+.business-settings-page {
+  width: 100%;
+  max-width: 1050px;
+  margin: 0 auto 36px;
+}
+
+.business-settings-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 22px;
+}
+
+.business-settings-heading h2 {
+  font-size: 22px;
+  letter-spacing: -0.45px;
+}
+
+.business-settings-heading p {
+  max-width: 650px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.settings-local-note {
+  flex: 0 0 auto;
+  padding: 7px 11px;
+  color: #176b50;
+  background: #eaf5ef;
+  border: 1px solid #d8ebdf;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.business-settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.settings-card {
+  min-width: 0;
+  padding: 24px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  box-shadow: var(--shadow);
+}
+
+.settings-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 22px;
+  padding-bottom: 17px;
+  border-bottom: 1px solid #edf0f2;
+}
+
+.settings-step {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  color: var(--primary);
+  background: var(--primary-light);
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.settings-card-heading h3 {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.settings-card-heading p {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.settings-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 22px;
+}
+
+.settings-field {
+  min-width: 0;
+}
+
+.settings-field-wide {
+  grid-column: 1 / -1;
+}
+
+.settings-field label,
+.settings-upload-copy label {
+  display: block;
+  margin-bottom: 7px;
+  color: #344253;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.required-mark {
+  color: #c0392b;
+}
+
+.settings-field input,
+.settings-field select,
+.settings-field textarea {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  color: var(--text);
+  background: #fff;
+  border: 1px solid #dce3e9;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+
+.settings-field textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.settings-field input:focus,
+.settings-field select:focus,
+.settings-field textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(22, 118, 83, .11);
+}
+
+.settings-upload-layout,
+.settings-qr-upload {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
+  align-items: center;
+  gap: 22px;
+}
+
+.settings-upload-copy p {
+  margin: 0 0 13px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.settings-file-input {
+  display: block;
+  max-width: 100%;
+  color: #536171;
+  font: inherit;
+  font-size: 12px;
+}
+
+.settings-file-input::file-selector-button {
+  margin-right: 10px;
+  padding: 9px 12px;
+  color: #176b50;
+  background: #edf6f1;
+  border: 1px solid #d5e9dc;
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.settings-preview-panel {
+  display: flex;
+  min-height: 125px;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: #f8faf9;
+  border: 1px dashed #cbd8d0;
+  border-radius: 10px;
+}
+
+.settings-empty-preview {
+  color: #87938d;
+  font-size: 11px;
+  text-align: center;
+}
+
+.business-logo-preview {
+  display: block;
+  max-width: 190px;
+  max-height: 110px;
+  object-fit: contain;
+}
+
+.settings-qr-upload {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid #edf0f2;
+}
+
+.settings-qr-preview-panel {
+  min-height: 190px;
+}
+
+.business-qr-preview {
+  display: block;
+  width: 160px;
+  height: 160px;
+  object-fit: contain;
+  background: #fff;
+}
+
+.settings-remove-button {
+  margin-top: 12px;
+  padding: 8px 12px;
+  color: #a33b35;
+  background: #fff;
+  border: 1px solid #ecd3d1;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.settings-remove-button:hover {
+  background: #fff5f4;
+  border-color: #d9aaa6;
+}
+
+.settings-save-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 17px 20px;
+  background: #f0f6f2;
+  border: 1px solid #dcebe1;
+  border-radius: 11px;
+}
+
+.settings-save-bar p {
+  color: #607168;
+  font-size: 12px;
+}
+
+.settings-save-bar .primary-button {
+  min-height: 44px;
+  padding: 11px 20px;
+  color: #fff !important;
+  background: var(--primary);
+  border: 0;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 1;
+  visibility: visible;
+}
+
+.settings-save-bar .primary-button:hover {
+  background: var(--primary-dark);
+}
+
+@media (max-width: 760px) {
+  .business-settings-heading {
+    flex-direction: column;
+  }
+
+  .settings-fields-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-field-wide {
+    grid-column: auto;
+  }
+
+  .settings-upload-layout,
+  .settings-qr-upload {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-preview-panel {
+    min-height: 110px;
+  }
+
+  .settings-qr-preview-panel {
+    min-height: 180px;
+  }
+}
+
+@media (max-width: 520px) {
+  .settings-card {
+    padding: 17px;
+  }
+
+  .settings-save-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .settings-save-bar .primary-button {
+    width: 100%;
+  }
+}
