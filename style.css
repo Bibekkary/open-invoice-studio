@@ -1479,3 +1479,8 @@ button.primary-button:hover {
 .payment-status-pill.unpaid { background: #fff1e8; color: #a34b13; }
 .payment-status-pill.partial { background: #fff8df; color: #856404; }
 @media (max-width: 760px) { .payments-summary-grid { grid-template-columns: 1fr; } .payment-form-grid { grid-template-columns: 1fr; } .payment-panel { padding: 14px; } }
+
+
+/* PAYMENT RECEIPT ACTION */
+.payment-receipt-button { display:inline-flex; align-items:center; justify-content:center; min-height:34px; padding:7px 12px; border:1px solid #167653; border-radius:6px; background:#167653; color:#fff; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
+.payment-receipt-button:hover { background:#105b40; border-color:#105b40; }
