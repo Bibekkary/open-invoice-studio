@@ -1,0 +1,211 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Open Invoice Studio - Free global business invoicing and document management.">
+  <title>Open Invoice Studio | Business Workspace</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <div class="app-layout">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">O</div>
+        <div>
+          <h2>Open Invoice</h2>
+          <span>STUDIO</span>
+        </div>
+      </div>
+
+      <div class="workspace-label">WORKSPACE</div>
+
+      <nav class="navigation">
+        <a href="#" class="nav-link active">
+          <span>▦</span> Dashboard
+        </a>
+        <a href="#" class="nav-link">
+          <span>＋</span> Create Invoice
+        </a>
+        <a href="#" class="nav-link">
+          <span>▤</span> Invoices
+        </a>
+        <a href="#" class="nav-link">
+          <span>▧</span> Quotations
+        </a>
+        <a href="#" class="nav-link">
+          <span>▣</span> Customers
+        </a>
+        <a href="#" class="nav-link">
+          <span>◫</span> Products & Services
+        </a>
+        <a href="#" class="nav-link">
+          <span>⇄</span> Payments
+        </a>
+        <a href="#" class="nav-link">
+          <span>▥</span> Expenses
+        </a>
+        <a href="#" class="nav-link">
+          <span>▤</span> Reports
+        </a>
+      </nav>
+
+      <div class="workspace-label">PREFERENCES</div>
+
+      <nav class="navigation">
+        <a href="#" class="nav-link">
+          <span>⚙</span> Business Settings
+        </a>
+        <a href="#" class="nav-link">
+          <span>◈</span> Tax Settings
+        </a>
+        <a href="#" class="nav-link">
+          <span>?</span> Help & Support
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="free-label">✦ Free & Open</div>
+        <p>No subscription. No mandatory account.</p>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+      <!-- TOP BAR -->
+      <header class="topbar">
+        <div>
+          <div class="breadcrumb">Workspace / Dashboard</div>
+          <h1>Dashboard</h1>
+        </div>
+
+        <div class="top-actions">
+          <span class="privacy-status">● Data stored locally</span>
+          <button class="profile-button" type="button">My Business</button>
+        </div>
+      </header>
+
+      <!-- WELCOME SECTION -->
+      <section class="welcome-section">
+        <div>
+          <h2>Welcome to Open Invoice Studio 👋</h2>
+          <p>Manage your business documents, customers and finances in one place.</p>
+        </div>
+
+        <button class="primary-button" type="button" id="createInvoiceBtn">
+          + Create Invoice
+        </button>
+      </section>
+
+      <!-- SUMMARY CARDS -->
+      <section class="stats-grid">
+
+        <div class="stat-card">
+          <div class="stat-heading">Total Invoiced</div>
+          <div class="stat-value" id="totalInvoiced">₹0.00</div>
+          <div class="stat-description">Across all invoices</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-heading">Amount Received</div>
+          <div class="stat-value" id="amountReceived">₹0.00</div>
+          <div class="stat-description">Payments collected</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-heading">Outstanding</div>
+          <div class="stat-value" id="outstandingAmount">₹0.00</div>
+          <div class="stat-description">Pending payments</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-heading">Total Customers</div>
+          <div class="stat-value" id="totalCustomers">0</div>
+          <div class="stat-description">Saved customers</div>
+        </div>
+
+      </section>
+
+      <!-- QUICK ACTIONS -->
+      <section class="content-section">
+        <div class="section-heading">
+          <h2>Quick Actions</h2>
+          <p>Get started with your everyday business tasks.</p>
+        </div>
+
+        <div class="quick-actions-grid">
+          <button class="action-card" type="button">
+            <span class="action-icon">＋</span>
+            <strong>New Invoice</strong>
+            <small>Create a professional invoice</small>
+          </button>
+
+          <button class="action-card" type="button">
+            <span class="action-icon">▤</span>
+            <strong>New Quotation</strong>
+            <small>Prepare a price estimate</small>
+          </button>
+
+          <button class="action-card" type="button">
+            <span class="action-icon">▣</span>
+            <strong>Add Customer</strong>
+            <small>Save customer information</small>
+          </button>
+
+          <button class="action-card" type="button">
+            <span class="action-icon">⇄</span>
+            <strong>Record Payment</strong>
+            <small>Track money received</small>
+          </button>
+        </div>
+      </section>
+
+      <!-- RECENT INVOICES -->
+      <section class="content-section">
+        <div class="section-heading section-heading-row">
+          <div>
+            <h2>Recent Invoices</h2>
+            <p>Your latest billing documents will appear here.</p>
+          </div>
+          <button class="text-button" type="button">View All</button>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Invoice Number</th>
+                <th>Customer</th>
+                <th>Date</th>
+                <th>Amount</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="recentInvoices">
+              <tr>
+                <td colspan="5" class="empty-state">
+                  No invoices yet. Create your first invoice to get started.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- FOOTER -->
+      <footer class="main-footer">
+        <span>© 2026 Open Invoice Studio</span>
+        <span>Free business tools for everyone.</span>
+      </footer>
+
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
