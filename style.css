@@ -650,3 +650,19 @@ a:focus-visible {
   background-color: #105b40 !important;
   color: #ffffff !important;
 }
+
+/* Make the Save Customer button visible */
+#customerFormSection button[type="submit"] {
+  display: inline-block !important;
+  background: #167653 !important;
+  color: #ffffff !important;
+  border: none !important;
+  padding: 12px 20px !important;
+  border-radius: 8px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  cursor: pointer !important;
+  margin-top: 20px !important;
+}
