@@ -666,3 +666,17 @@ a:focus-visible {
   cursor: pointer !important;
   margin-top: 20px !important;
 }
+
+/* Fix Save Customer button visibility */
+#customerFormSection button.primary-button {
+    display: inline-flex !important;
+    background-color: #167653 !important;
+    color: #ffffff !important;
+    border: none !important;
+    padding: 12px 24px !important;
+    min-height: 48px !important;
+    border-radius: 8px !important;
+    font-weight: 600 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}
