@@ -1455,3 +1455,27 @@ button.primary-button:hover {
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
 }
+
+/* PAYMENTS PAGE */
+.payments-heading { margin-bottom: 18px; }
+.payments-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 18px 0 24px; }
+.payments-summary-card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow); }
+.payments-summary-card span { display: block; color: var(--muted); font-size: 12px; font-weight: 650; }
+.payments-summary-card strong { display: block; margin-top: 9px; color: var(--text); font-size: 23px; font-weight: 750; overflow-wrap: anywhere; }
+.payment-panel { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin: 0 0 22px; box-shadow: var(--shadow); }
+.payment-panel-heading { margin-bottom: 16px; }
+.payment-panel-heading h3 { font-size: 15px; font-weight: 750; }
+.payment-panel-heading p { margin-top: 4px; color: var(--muted); font-size: 12px; }
+.payment-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+.payment-form-grid label { display: flex; flex-direction: column; gap: 7px; color: var(--text); font-size: 12px; font-weight: 650; }
+.payment-form-grid label span { color: var(--muted); font-weight: 400; }
+.payment-form-grid input, .payment-form-grid select { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: var(--text); font: inherit; font-size: 13px; }
+.payment-form-grid input:focus, .payment-form-grid select:focus { outline: 2px solid rgba(22,118,83,.18); border-color: var(--primary); }
+.payment-due-hint { margin-top: 15px; padding: 11px 13px; border-radius: 7px; background: #edf6f1; color: #176b4e; font-size: 12px; font-weight: 650; }
+.payment-form-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+.payment-empty-state { padding: 18px; border-radius: 8px; background: #f7f9f8; color: var(--muted); font-size: 13px; }
+.payments-table { width: 100%; }
+.payment-status-pill { display: inline-block; padding: 5px 9px; border-radius: 20px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.payment-status-pill.unpaid { background: #fff1e8; color: #a34b13; }
+.payment-status-pill.partial { background: #fff8df; color: #856404; }
+@media (max-width: 760px) { .payments-summary-grid { grid-template-columns: 1fr; } .payment-form-grid { grid-template-columns: 1fr; } .payment-panel { padding: 14px; } }
