@@ -1,272 +1,578 @@
-
 /* ==========================================
    OPEN INVOICE STUDIO
-   Application Foundation
+   Application Foundation + Customers + GST Invoices
    ========================================== */
 
 "use strict";
 
-// Application configuration
 const APP_CONFIG = {
   name: "Open Invoice Studio",
-  version: "1.0.0",
+  version: "1.1.0",
   defaultCurrency: "INR",
   storagePrefix: "openInvoiceStudio_"
 };
 
-// Application state
 const AppState = {
   currency: APP_CONFIG.defaultCurrency,
   invoices: [],
   customers: [],
-  products: []
+  products: [],
+  editingCustomerId: null
 };
 
-// Browser storage manager
 const StorageManager = {
-
   save(key, data) {
     try {
-      localStorage.setItem(
-        APP_CONFIG.storagePrefix + key,
-        JSON.stringify(data)
-      );
+      localStorage.setItem(APP_CONFIG.storagePrefix + key, JSON.stringify(data));
       return true;
     } catch (error) {
       console.error("Unable to save data:", error);
+      alert("Your browser could not save the data. Check available storage space and browser settings.");
       return false;
     }
   },
-
   load(key, fallback = null) {
     try {
-      const savedData = localStorage.getItem(
-        APP_CONFIG.storagePrefix + key
-      );
-
+      const savedData = localStorage.getItem(APP_CONFIG.storagePrefix + key);
       return savedData ? JSON.parse(savedData) : fallback;
-
     } catch (error) {
       console.error("Unable to load data:", error);
       return fallback;
     }
   },
-
   remove(key) {
-    localStorage.removeItem(
-      APP_CONFIG.storagePrefix + key
-    );
+    localStorage.removeItem(APP_CONFIG.storagePrefix + key);
   }
 };
 
-// Currency formatting
 const CurrencyManager = {
-
   format(amount, currency = AppState.currency) {
-
-    return new Intl.NumberFormat(
-      undefined,
-      {
-        style: "currency",
-        currency: currency,
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      }
-    ).format(Number(amount) || 0);
-
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency", currency,
+      minimumFractionDigits: 2, maximumFractionDigits: 2
+    }).format(Number(amount) || 0);
   }
-
 };
 
-// Load saved application data
-function loadApplicationData() {
-
-  AppState.currency = StorageManager.load(
-    "currency",
-    APP_CONFIG.defaultCurrency
-  );
-
-  AppState.invoices = StorageManager.load(
-    "invoices",
-    []
-  );
-
-  AppState.customers = StorageManager.load(
-    "customers",
-    []
-  );
-
-  AppState.products = StorageManager.load(
-    "products",
-    []
-  );
-
+function makeId() {
+  return (window.crypto && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : "id-" + Date.now() + "-" + Math.random().toString(16).slice(2);
 }
 
-// Save application data
-function saveApplicationData() {
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[character]));
+}
 
+function loadApplicationData() {
+  AppState.currency = StorageManager.load("currency", APP_CONFIG.defaultCurrency);
+  AppState.invoices = StorageManager.load("invoices", []);
+  AppState.customers = StorageManager.load("customers", []);
+  AppState.products = StorageManager.load("products", []);
+}
+
+function saveApplicationData() {
   StorageManager.save("currency", AppState.currency);
   StorageManager.save("invoices", AppState.invoices);
   StorageManager.save("customers", AppState.customers);
   StorageManager.save("products", AppState.products);
-
 }
 
-// Dashboard calculations
 function updateDashboard() {
+  const total = AppState.invoices.reduce((sum, item) => sum + (Number(item.total) || 0), 0);
+  const received = AppState.invoices.reduce((sum, item) => sum + (Number(item.paid) || 0), 0);
+  const outstanding = AppState.invoices.reduce((sum, item) => sum + Math.max(0, (Number(item.total) || 0) - (Number(item.paid) || 0)), 0);
 
-  const totalInvoiced = AppState.invoices.reduce(
-    (total, invoice) => total + (Number(invoice.total) || 0),
-    0
-  );
+  const totalEl = document.getElementById("totalInvoiced");
+  const receivedEl = document.getElementById("amountReceived");
+  const outstandingEl = document.getElementById("outstandingAmount");
+  const customersEl = document.getElementById("totalCustomers");
 
-  const amountReceived = AppState.invoices.reduce(
-    (total, invoice) => total + (Number(invoice.paid) || 0),
-    0
-  );
-
-  const outstanding = AppState.invoices.reduce(
-    (total, invoice) => total + Math.max(
-      0,
-      (Number(invoice.total) || 0) -
-      (Number(invoice.paid) || 0)
-    ),
-    0
-  );
-
-  const totalInvoicedElement =
-    document.getElementById("totalInvoiced");
-
-  const amountReceivedElement =
-    document.getElementById("amountReceived");
-
-  const outstandingElement =
-    document.getElementById("outstandingAmount");
-
-  const customersElement =
-    document.getElementById("totalCustomers");
-
-  if (totalInvoicedElement) {
-    totalInvoicedElement.textContent =
-      CurrencyManager.format(totalInvoiced);
-  }
-
-  if (amountReceivedElement) {
-    amountReceivedElement.textContent =
-      CurrencyManager.format(amountReceived);
-  }
-
-  if (outstandingElement) {
-    outstandingElement.textContent =
-      CurrencyManager.format(outstanding);
-  }
-
-  if (customersElement) {
-    customersElement.textContent =
-      AppState.customers.length;
-  }
-
+  if (totalEl) totalEl.textContent = CurrencyManager.format(total);
+  if (receivedEl) receivedEl.textContent = CurrencyManager.format(received);
+  if (outstandingEl) outstandingEl.textContent = CurrencyManager.format(outstanding);
+  if (customersEl) customersEl.textContent = AppState.customers.length;
+  renderRecentInvoices();
 }
 
-// Initialise application
-function initialiseApplication() {
-
-  loadApplicationData();
-
-  updateDashboard();
-
-   initialiseSidebarNavigation();
-   
-  console.log(
-    `${APP_CONFIG.name} v${APP_CONFIG.version} initialised.`
-  );
-
+function getNavLabel(link) {
+  return Array.from(link.childNodes)
+    .filter(node => node.nodeType === Node.TEXT_NODE)
+    .map(node => node.textContent)
+    .join("").trim();
 }
 
-// Start application after page loads
-document.addEventListener(
-  "DOMContentLoaded",
-  initialiseApplication
-);
+function showPage(pageName, title = pageName) {
+  const main = document.querySelector(".main-content");
+  if (!main) return;
 
-// Sidebar navigation
-function initialiseSidebarNavigation() {
-
-  const navLinks = document.querySelectorAll(".nav-link");
-  const mainContent = document.querySelector(".main-content");
-  const pageHeading = document.querySelector(".topbar h1");
-  const breadcrumb = document.querySelector(".breadcrumb");
-
+  const dashboardSections = Array.from(main.children).filter(element =>
+    element.matches(".welcome-section, .stats-grid, .content-section")
+  );
   const customerPage = document.getElementById("customerPage");
+  const pageView = document.getElementById("pageView");
 
- const dashboardSections = Array.from(mainContent.children).filter(
-  section => section.matches(
-    ".welcome-section, .stats-grid, .content-section"
-  )
-);
+  const isDashboard = pageName === "Dashboard";
+  const isCustomers = pageName === "Customers";
 
-  const footer = mainContent.querySelector(".main-footer");
+  dashboardSections.forEach(section => { section.hidden = !isDashboard; });
+  if (customerPage) customerPage.hidden = !isCustomers;
+  if (pageView) pageView.hidden = isDashboard || isCustomers;
 
-  const pageView = document.createElement("section");
-  pageView.className = "content-section";
-  pageView.id = "pageView";
-  pageView.hidden = true;
+  const heading = document.querySelector(".topbar h1");
+  const breadcrumb = document.querySelector(".breadcrumb");
+  if (heading) heading.textContent = title;
+  if (breadcrumb) breadcrumb.textContent = "Workspace / " + title;
 
-  mainContent.insertBefore(pageView, footer);
-
-  navLinks.forEach(link => {
-
-    link.addEventListener("click", function(event) {
-
-      event.preventDefault();
-
-      const label = Array.from(this.childNodes)
-        .filter(node => node.nodeType === Node.TEXT_NODE)
-        .map(node => node.textContent)
-        .join("")
-        .trim();
-
-      navLinks.forEach(item => {
-        item.classList.remove("active");
-      });
-
-      this.classList.add("active");
-
-      pageHeading.textContent = label;
-      breadcrumb.textContent = "Workspace / " + label;
-
-      const isDashboard = label === "Dashboard";
-      const isCustomers = label === "Customers";
-
-      // Show or hide dashboard sections
-      dashboardSections.forEach(section => {
-        section.hidden = !isDashboard;
-      });
-
-      // Show Customer Management page
-      customerPage.hidden = !isCustomers;
-
-      // Show generic placeholder for unfinished sections
-      pageView.hidden = isDashboard || isCustomers;
-
-      if (!isDashboard && !isCustomers) {
-
-        pageView.innerHTML = "";
-
-        const heading = document.createElement("h2");
-        heading.textContent = label;
-
-        const description = document.createElement("p");
-        description.textContent =
-          "This section is ready for development.";
-
-        pageView.appendChild(heading);
-        pageView.appendChild(description);
-      }
-
-    });
-
+  document.querySelectorAll(".nav-link").forEach(link => {
+    link.classList.toggle("active", getNavLabel(link) === pageName);
   });
 
+  if (!isDashboard && !isCustomers && pageView) {
+    pageView.innerHTML = "";
+    if (pageName === "Create Invoice") renderInvoiceForm(pageView);
+    else if (pageName === "Invoices") renderInvoicesPage(pageView);
+    else {
+      const h2 = document.createElement("h2");
+      h2.textContent = title;
+      const p = document.createElement("p");
+      p.textContent = "This section will be added in a later development step.";
+      pageView.append(h2, p);
+    }
+  }
 }
+
+function initialiseSidebarNavigation() {
+  const main = document.querySelector(".main-content");
+  if (!main) return;
+
+  let pageView = document.getElementById("pageView");
+  if (!pageView) {
+    pageView = document.createElement("section");
+    pageView.className = "content-section";
+    pageView.id = "pageView";
+    pageView.hidden = true;
+    main.insertBefore(pageView, main.querySelector(".main-footer"));
+  }
+
+  document.querySelectorAll(".nav-link").forEach(link => {
+    link.addEventListener("click", event => {
+      event.preventDefault();
+      const label = getNavLabel(link);
+      showPage(label, label);
+    });
+  });
+
+  document.getElementById("createInvoiceBtn")?.addEventListener("click", () => showPage("Create Invoice"));
+
+  document.querySelectorAll(".quick-actions-grid .action-card").forEach(button => {
+    const text = button.textContent.toLowerCase();
+    button.addEventListener("click", () => {
+      if (text.includes("invoice")) showPage("Create Invoice");
+      else if (text.includes("customer")) showPage("Customers");
+      else if (text.includes("quotation")) showPage("Quotations");
+      else if (text.includes("payment")) showPage("Payments");
+    });
+  });
+
+  document.querySelector(".section-heading-row .text-button")?.addEventListener("click", () => showPage("Invoices"));
+}
+
+/* CUSTOMER MANAGEMENT */
+
+function initialiseCustomerManagement() {
+  document.getElementById("addCustomerBtn")?.addEventListener("click", () => openCustomerForm());
+  document.getElementById("cancelCustomerBtn")?.addEventListener("click", closeCustomerForm);
+  document.getElementById("customerForm")?.addEventListener("submit", event => {
+    event.preventDefault();
+    saveCustomerFromForm();
+  });
+  document.getElementById("customerSearch")?.addEventListener("input", renderCustomers);
+
+  document.getElementById("customerTableBody")?.addEventListener("click", event => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+    const customer = AppState.customers.find(item => item.id === button.dataset.id);
+    if (!customer) return;
+
+    if (button.dataset.action === "edit") openCustomerForm(customer);
+    if (button.dataset.action === "delete" && confirm("Delete this customer? Existing invoices will not be deleted.")) {
+      AppState.customers = AppState.customers.filter(item => item.id !== customer.id);
+      saveApplicationData();
+      renderCustomers();
+      updateDashboard();
+    }
+  });
+
+  renderCustomers();
+}
+
+function openCustomerForm(customer = null) {
+  const section = document.getElementById("customerFormSection");
+  const form = document.getElementById("customerForm");
+  if (!section || !form) return;
+
+  form.reset();
+  AppState.editingCustomerId = customer ? customer.id : null;
+  document.getElementById("customerFormTitle").textContent = customer ? "Edit Customer" : "Add New Customer";
+  document.getElementById("customerName").value = customer?.name || "";
+  document.getElementById("customerType").value = customer?.type || "individual";
+  document.getElementById("customerPhone").value = customer?.phone || "";
+  document.getElementById("customerEmail").value = customer?.email || "";
+  document.getElementById("customerTaxId").value = customer?.taxId || "";
+  document.getElementById("customerAddress").value = customer?.address || "";
+  document.getElementById("customerNotes").value = customer?.notes || "";
+  section.hidden = false;
+  section.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function closeCustomerForm() {
+  const section = document.getElementById("customerFormSection");
+  const form = document.getElementById("customerForm");
+  if (section) section.hidden = true;
+  if (form) form.reset();
+  AppState.editingCustomerId = null;
+}
+
+function saveCustomerFromForm() {
+  const customer = {
+    id: AppState.editingCustomerId || makeId(),
+    name: document.getElementById("customerName").value.trim(),
+    type: document.getElementById("customerType").value,
+    phone: document.getElementById("customerPhone").value.trim(),
+    email: document.getElementById("customerEmail").value.trim(),
+    taxId: document.getElementById("customerTaxId").value.trim().toUpperCase(),
+    address: document.getElementById("customerAddress").value.trim(),
+    notes: document.getElementById("customerNotes").value.trim()
+  };
+  if (!customer.name) return alert("Please enter the customer name.");
+
+  const index = AppState.customers.findIndex(item => item.id === customer.id);
+  if (index >= 0) AppState.customers[index] = customer;
+  else AppState.customers.push(customer);
+
+  saveApplicationData();
+  closeCustomerForm();
+  renderCustomers();
+  updateDashboard();
+}
+
+function renderCustomers() {
+  const tbody = document.getElementById("customerTableBody");
+  if (!tbody) return;
+
+  const term = (document.getElementById("customerSearch")?.value || "").toLowerCase();
+  const matches = AppState.customers.filter(customer =>
+    [customer.name, customer.phone, customer.email, customer.taxId]
+      .some(value => String(value || "").toLowerCase().includes(term))
+  );
+
+  tbody.innerHTML = matches.length ? matches.map(customer => `
+    <tr>
+      <td>${escapeHTML(customer.name)}</td>
+      <td>${escapeHTML(customer.type)}</td>
+      <td>${escapeHTML(customer.phone || "—")}</td>
+      <td>${escapeHTML(customer.email || "—")}</td>
+      <td>${escapeHTML(customer.taxId || "—")}</td>
+      <td>
+        <button type="button" data-action="edit" data-id="${escapeHTML(customer.id)}">Edit</button>
+        <button type="button" data-action="delete" data-id="${escapeHTML(customer.id)}">Delete</button>
+      </td>
+    </tr>`).join("") :
+    `<tr><td colspan="6" class="empty-state">${AppState.customers.length ? "No matching customers." : "No customers found. Add your first customer."}</td></tr>`;
+
+  const businesses = AppState.customers.filter(item => item.type === "business").length;
+  const individuals = AppState.customers.filter(item => item.type === "individual").length;
+  const countEl = document.getElementById("customerCount");
+  const businessEl = document.getElementById("businessCount");
+  const individualEl = document.getElementById("individualCount");
+  if (countEl) countEl.textContent = AppState.customers.length;
+  if (businessEl) businessEl.textContent = businesses;
+  if (individualEl) individualEl.textContent = individuals;
+}
+
+/* GST INVOICE CREATION */
+
+const INDIAN_STATES = [
+  "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa",
+  "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala",
+  "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland",
+  "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura",
+  "Uttar Pradesh", "Uttarakhand", "West Bengal", "Delhi", "Jammu and Kashmir",
+  "Ladakh", "Puducherry", "Chandigarh", "Andaman and Nicobar Islands",
+  "Dadra and Nagar Haveli and Daman and Diu", "Lakshadweep"
+];
+
+function nextInvoiceNumber() {
+  return `OIS-${new Date().getFullYear()}-${String(AppState.invoices.length + 1).padStart(4, "0")}`;
+}
+
+function renderInvoiceForm(container) {
+  const today = new Date().toISOString().slice(0, 10);
+  const states = INDIAN_STATES.map(state => `<option value="${escapeHTML(state)}">${escapeHTML(state)}</option>`).join("");
+  const customers = AppState.customers.map(customer =>
+    `<option value="${escapeHTML(customer.id)}">${escapeHTML(customer.name)}${customer.taxId ? " — " + escapeHTML(customer.taxId) : ""}</option>`
+  ).join("");
+
+  container.innerHTML = `
+    <div class="section-heading"><h2>Create GST Invoice</h2><p>Enter invoice details and items. GST is calculated from the selected states.</p></div>
+    <form id="invoiceForm">
+      <div class="invoice-form-grid">
+        <div><label for="invoiceNumber">Invoice Number</label><input id="invoiceNumber" value="${escapeHTML(nextInvoiceNumber())}" required></div>
+        <div><label for="invoiceDate">Invoice Date</label><input id="invoiceDate" type="date" value="${today}" required></div>
+        <div><label for="invoiceDueDate">Due Date</label><input id="invoiceDueDate" type="date"></div>
+        <div><label for="invoiceCustomer">Customer *</label><select id="invoiceCustomer" required><option value="">Select customer</option>${customers}</select></div>
+        <div><label for="sellerState">Your Business State *</label><select id="sellerState" required><option value="">Select state</option>${states}</select></div>
+        <div><label for="buyerState">Customer State *</label><select id="buyerState" required><option value="">Select state</option>${states}</select></div>
+      </div>
+      <div class="content-section">
+        <h3>Items / Services</h3>
+        <div class="table-container"><table>
+          <thead><tr><th>Description</th><th>HSN/SAC</th><th>Qty</th><th>Rate (₹)</th><th>GST %</th><th>Taxable Value</th><th></th></tr></thead>
+          <tbody id="invoiceItemsBody"></tbody>
+        </table></div>
+        <button type="button" id="addInvoiceItemBtn">+ Add Item</button>
+      </div>
+      <div class="invoice-totals" id="invoiceTotals" aria-live="polite"></div>
+      <div class="content-section"><label for="invoiceNotes">Notes</label><textarea id="invoiceNotes" rows="3" maxlength="2000" placeholder="Payment terms or additional notes"></textarea></div>
+      <div class="invoice-actions"><button type="submit" class="primary-button">Save Invoice</button><button type="button" id="cancelInvoiceBtn">Cancel</button></div>
+    </form>`;
+
+  addInvoiceItemRow();
+  document.getElementById("addInvoiceItemBtn").addEventListener("click", addInvoiceItemRow);
+  document.getElementById("invoiceItemsBody").addEventListener("input", updateInvoiceTotals);
+  document.getElementById("invoiceItemsBody").addEventListener("change", updateInvoiceTotals);
+  document.getElementById("invoiceItemsBody").addEventListener("click", event => {
+    const remove = event.target.closest("[data-remove-item]");
+    if (remove) {
+      remove.closest("tr").remove();
+      if (!document.querySelector("#invoiceItemsBody tr")) addInvoiceItemRow();
+      updateInvoiceTotals();
+    }
+  });
+  document.getElementById("sellerState").addEventListener("change", updateInvoiceTotals);
+  document.getElementById("buyerState").addEventListener("change", updateInvoiceTotals);
+  document.getElementById("invoiceForm").addEventListener("submit", saveInvoiceFromForm);
+  document.getElementById("cancelInvoiceBtn").addEventListener("click", () => showPage("Dashboard"));
+  updateInvoiceTotals();
+}
+
+function addInvoiceItemRow() {
+  const tbody = document.getElementById("invoiceItemsBody");
+  if (!tbody) return;
+  const row = document.createElement("tr");
+  row.innerHTML = `
+    <td><input type="text" class="item-description" placeholder="Item / service" required></td>
+    <td><input type="text" class="item-hsn" placeholder="HSN/SAC" maxlength="20"></td>
+    <td><input type="number" class="item-quantity" min="0.01" step="0.01" value="1" required></td>
+    <td><input type="number" class="item-rate" min="0" step="0.01" value="0" required></td>
+    <td><select class="item-gst"><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18" selected>18%</option><option value="28">28%</option></select></td>
+    <td class="item-taxable">₹0.00</td>
+    <td><button type="button" data-remove-item aria-label="Remove item">×</button></td>`;
+  tbody.appendChild(row);
+  updateInvoiceTotals();
+}
+
+function getInvoiceLines() {
+  return Array.from(document.querySelectorAll("#invoiceItemsBody tr")).map(row => {
+    const quantity = Math.max(0, Number(row.querySelector(".item-quantity").value) || 0);
+    const rate = Math.max(0, Number(row.querySelector(".item-rate").value) || 0);
+    const gstRate = Math.max(0, Number(row.querySelector(".item-gst").value) || 0);
+    const taxable = quantity * rate;
+    return {
+      description: row.querySelector(".item-description").value.trim(),
+      hsn: row.querySelector(".item-hsn").value.trim(),
+      quantity, rate, gstRate, taxable,
+      tax: taxable * gstRate / 100,
+      total: taxable * (1 + gstRate / 100)
+    };
+  });
+}
+
+function calculateInvoiceTotals(lines, sellerState, buyerState) {
+  const taxable = lines.reduce((sum, line) => sum + line.taxable, 0);
+  const tax = lines.reduce((sum, line) => sum + line.tax, 0);
+  const intraState = Boolean(sellerState && buyerState && sellerState === buyerState);
+  return {
+    taxable, tax,
+    cgst: intraState ? tax / 2 : 0,
+    sgst: intraState ? tax / 2 : 0,
+    igst: intraState ? 0 : tax,
+    total: taxable + tax,
+    intraState
+  };
+}
+
+function updateInvoiceTotals() {
+  const lines = getInvoiceLines();
+  const seller = document.getElementById("sellerState")?.value || "";
+  const buyer = document.getElementById("buyerState")?.value || "";
+  const totals = calculateInvoiceTotals(lines, seller, buyer);
+
+  document.querySelectorAll("#invoiceItemsBody tr").forEach((row, index) => {
+    const cell = row.querySelector(".item-taxable");
+    if (cell) cell.textContent = CurrencyManager.format(lines[index]?.taxable || 0);
+  });
+
+  const box = document.getElementById("invoiceTotals");
+  if (!box) return;
+  box.innerHTML = `
+    <div><span>Taxable Amount</span><strong>${CurrencyManager.format(totals.taxable)}</strong></div>
+    <div><span>${totals.intraState ? "CGST" : "IGST"}</span><strong>${CurrencyManager.format(totals.intraState ? totals.cgst : totals.igst)}</strong></div>
+    ${totals.intraState ? `<div><span>SGST</span><strong>${CurrencyManager.format(totals.sgst)}</strong></div>` : ""}
+    <div class="invoice-grand-total"><span>Grand Total</span><strong>${CurrencyManager.format(totals.total)}</strong></div>
+    <small>${seller && buyer ? (totals.intraState ? "Intra-state: CGST + SGST" : "Inter-state: IGST") : "Select both states to determine the GST type."}</small>`;
+}
+
+function saveInvoiceFromForm(event) {
+  event.preventDefault();
+  if (!AppState.customers.length) {
+    alert("Please add a customer before creating an invoice.");
+    showPage("Customers");
+    openCustomerForm();
+    return;
+  }
+
+  const customerId = document.getElementById("invoiceCustomer").value;
+  const customer = AppState.customers.find(item => item.id === customerId);
+  const sellerState = document.getElementById("sellerState").value;
+  const buyerState = document.getElementById("buyerState").value;
+  const lines = getInvoiceLines();
+
+  if (!customer) return alert("Please select a customer.");
+  if (!sellerState || !buyerState) return alert("Please select both business and customer states.");
+  if (!lines.length || lines.some(line => !line.description || line.quantity <= 0)) {
+    return alert("Enter a description and valid quantity for every item.");
+  }
+
+  const totals = calculateInvoiceTotals(lines, sellerState, buyerState);
+  const invoice = {
+    id: makeId(),
+    number: document.getElementById("invoiceNumber").value.trim(),
+    date: document.getElementById("invoiceDate").value,
+    dueDate: document.getElementById("invoiceDueDate").value,
+    customerId,
+    customerName: customer.name,
+    customerGSTIN: customer.taxId || "",
+    customerAddress: customer.address || "",
+    sellerState, buyerState, lines, ...totals,
+    paid: 0,
+    notes: document.getElementById("invoiceNotes").value.trim(),
+    createdAt: new Date().toISOString()
+  };
+
+  if (!invoice.number) return alert("Please enter an invoice number.");
+  if (AppState.invoices.some(item => item.number.toLowerCase() === invoice.number.toLowerCase())) {
+    return alert("That invoice number already exists. Choose a different number.");
+  }
+
+  AppState.invoices.unshift(invoice);
+  saveApplicationData();
+  updateDashboard();
+  alert("Invoice saved successfully.");
+  showPage("Invoices");
+}
+
+function renderInvoicesPage(container) {
+  container.innerHTML = `
+    <div class="section-heading section-heading-row">
+      <div><h2>Invoices</h2><p>View and manage your saved invoices.</p></div>
+      <button type="button" class="primary-button" id="newInvoiceFromList">+ Create Invoice</button>
+    </div>
+    <div class="table-container"><table>
+      <thead><tr><th>Invoice Number</th><th>Customer</th><th>Date</th><th>Amount</th><th>Payment</th><th>Actions</th></tr></thead>
+      <tbody id="invoiceListBody"></tbody>
+    </table></div>`;
+
+  document.getElementById("newInvoiceFromList").addEventListener("click", () => showPage("Create Invoice"));
+  const tbody = document.getElementById("invoiceListBody");
+
+  if (!AppState.invoices.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No invoices yet. Create your first invoice.</td></tr>`;
+  } else {
+    tbody.innerHTML = AppState.invoices.map(invoice => {
+      const due = Math.max(0, Number(invoice.total) - Number(invoice.paid || 0));
+      const status = due <= 0 ? "Paid" : Number(invoice.paid) > 0 ? "Partially Paid" : "Unpaid";
+      return `<tr><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.customerName)}</td>
+        <td>${escapeHTML(invoice.date)}</td><td>${CurrencyManager.format(invoice.total)}</td>
+        <td>${status}</td><td><button type="button" data-view-invoice="${escapeHTML(invoice.id)}">View / Print</button></td></tr>`;
+    }).join("");
+  }
+
+  tbody.addEventListener("click", event => {
+    const button = event.target.closest("[data-view-invoice]");
+    if (button) printInvoice(button.dataset.viewInvoice);
+  });
+}
+
+function renderRecentInvoices() {
+  const tbody = document.getElementById("recentInvoices");
+  if (!tbody) return;
+  if (!AppState.invoices.length) {
+    tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No invoices yet. Create your first invoice to get started.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = AppState.invoices.slice(0, 5).map(invoice => {
+    const due = Math.max(0, Number(invoice.total) - Number(invoice.paid || 0));
+    const status = due <= 0 ? "Paid" : Number(invoice.paid) > 0 ? "Partially Paid" : "Unpaid";
+    return `<tr><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.customerName)}</td>
+      <td>${escapeHTML(invoice.date)}</td><td>${CurrencyManager.format(invoice.total)}</td><td>${status}</td></tr>`;
+  }).join("");
+}
+
+function printInvoice(invoiceId) {
+  const invoice = AppState.invoices.find(item => item.id === invoiceId);
+  if (!invoice) return;
+
+  const rows = invoice.lines.map(line => `<tr>
+    <td>${escapeHTML(line.description)}</td><td>${escapeHTML(line.hsn || "—")}</td>
+    <td>${line.quantity}</td><td>${CurrencyManager.format(line.rate)}</td><td>${line.gstRate}%</td>
+    <td>${CurrencyManager.format(line.taxable)}</td><td>${CurrencyManager.format(line.tax)}</td>
+    <td>${CurrencyManager.format(line.total)}</td></tr>`).join("");
+
+  const taxRows = invoice.intraState
+    ? `<tr><td>CGST</td><td>${CurrencyManager.format(invoice.cgst)}</td></tr><tr><td>SGST</td><td>${CurrencyManager.format(invoice.sgst)}</td></tr>`
+    : `<tr><td>IGST</td><td>${CurrencyManager.format(invoice.igst)}</td></tr>`;
+
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) {
+    alert("Your browser blocked the print window. Allow pop-ups for this site and try again.");
+    return;
+  }
+
+  printWindow.document.write(`<!DOCTYPE html><html><head><title>${escapeHTML(invoice.number)}</title>
+    <style>
+      body{font-family:Arial,sans-serif;color:#222;padding:32px;max-width:1000px;margin:auto}
+      h1{margin-bottom:4px}.muted{color:#666}table{width:100%;border-collapse:collapse;margin-top:24px}
+      th,td{border:1px solid #ddd;padding:9px;text-align:left;font-size:13px}
+      th{background:#f3f5f4}.totals{width:320px;margin:24px 0 0 auto}.totals td{border:0;border-bottom:1px solid #ddd}
+      .grand{font-size:18px;font-weight:bold}.print{margin-bottom:20px}
+      @media print{.print{display:none}body{padding:0}}
+    </style></head><body>
+    <button class="print" onclick="window.print()">Print / Save as PDF</button>
+    <h1>GST TAX INVOICE</h1><p class="muted">Open Invoice Studio</p>
+    <p><strong>Invoice:</strong> ${escapeHTML(invoice.number)}<br><strong>Date:</strong> ${escapeHTML(invoice.date)}<br><strong>Due:</strong> ${escapeHTML(invoice.dueDate || "—")}</p>
+    <h3>Bill To</h3><p>${escapeHTML(invoice.customerName)}<br>${escapeHTML(invoice.customerAddress)}<br>GSTIN: ${escapeHTML(invoice.customerGSTIN || "—")}</p>
+    <p><strong>Place of supply:</strong> ${escapeHTML(invoice.buyerState)}</p>
+    <table><thead><tr><th>Description</th><th>HSN/SAC</th><th>Qty</th><th>Rate</th><th>GST</th><th>Taxable</th><th>Tax</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>
+    <table class="totals"><tr><td>Taxable Amount</td><td>${CurrencyManager.format(invoice.taxable)}</td></tr>${taxRows}
+    <tr class="grand"><td>Grand Total</td><td>${CurrencyManager.format(invoice.total)}</td></tr></table>
+    <p><strong>Notes:</strong> ${escapeHTML(invoice.notes || "—")}</p>
+    <p style="margin-top:60px;text-align:right">Authorised Signature</p>
+    </body></html>`);
+  printWindow.document.close();
+}
+
+/* START APPLICATION */
+
+function initialiseApplication() {
+  loadApplicationData();
+  initialiseSidebarNavigation();
+  initialiseCustomerManagement();
+  updateDashboard();
+  console.log(`${APP_CONFIG.name} v${APP_CONFIG.version} initialised.`);
+}
+
+document.addEventListener("DOMContentLoaded", initialiseApplication);
