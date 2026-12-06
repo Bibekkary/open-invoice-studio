@@ -237,20 +237,29 @@ button {
   font-size: 13px;
 }
 
+
 .primary-button {
-  background: var(--primary);
-  color: white;
+  background-color: #167653;
+  color: #ffffff !important;
   border: none;
   border-radius: 8px;
   padding: 11px 17px;
   font-weight: 650;
-  transition: background 0.2s, transform 0.2s;
+  cursor: pointer;
+  transition: background-color 0.2s, transform 0.2s;
 }
 
 .primary-button:hover {
-  background: var(--primary-dark);
+  background-color: #105b40;
+  color: #ffffff !important;
   transform: translateY(-1px);
 }
+
+.primary-button:focus-visible {
+  outline: 3px solid rgba(22, 118, 83, 0.3);
+  outline-offset: 2px;
+}
+
 
 /* SUMMARY CARDS */
 
