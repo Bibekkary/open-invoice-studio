@@ -176,6 +176,8 @@ function initialiseApplication() {
 
   updateDashboard();
 
+   initialiseSidebarNavigation();
+   
   console.log(
     `${APP_CONFIG.name} v${APP_CONFIG.version} initialised.`
   );
