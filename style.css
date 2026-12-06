@@ -1425,3 +1425,33 @@ button.primary-button {
 button.primary-button:hover {
     background: #105b40 !important;
 }
+
+
+/* Visibility fix: Create Invoice button on the Invoices page */
+.section-heading-row #newInvoiceFromList {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: #167653 !important;
+  background-color: #167653 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border: 1px solid #167653 !important;
+  border-radius: 8px !important;
+  padding: 11px 18px !important;
+  min-height: 44px !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  cursor: pointer !important;
+  text-decoration: none !important;
+}
+
+.section-heading-row #newInvoiceFromList:hover {
+  background: #105b40 !important;
+  background-color: #105b40 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
