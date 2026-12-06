@@ -527,6 +527,7 @@ function renderPaymentsPage(container) {
   const allPayments = AppState.invoices.flatMap(invoice =>
     (Array.isArray(invoice.payments) ? invoice.payments : []).map(payment => ({
       ...payment,
+      invoiceId: invoice.id,
       invoiceNumber: invoice.number,
       customerName: invoice.customerName
     }))
@@ -574,8 +575,8 @@ function renderPaymentsPage(container) {
     </section>
     <section class="payment-panel">
       <div class="payment-panel-heading"><h3>Payment History</h3><p>Payments recorded through this section.</p></div>
-      <div class="table-container"><table class="payments-table"><thead><tr><th>Date</th><th>Invoice</th><th>Customer</th><th>Method</th><th>Reference</th><th>Amount</th></tr></thead><tbody>
-      ${allPayments.length ? allPayments.map(payment => `<tr><td>${escapeHTML(payment.date || "—")}</td><td>${escapeHTML(payment.invoiceNumber)}</td><td>${escapeHTML(payment.customerName)}</td><td>${escapeHTML(payment.method || "—")}</td><td>${escapeHTML(payment.reference || "—")}</td><td>${CurrencyManager.format(payment.amount)}</td></tr>`).join("") : `<tr><td colspan="6" class="empty-state">No payment transactions recorded yet.</td></tr>`}
+      <div class="table-container"><table class="payments-table"><thead><tr><th>Date</th><th>Invoice</th><th>Customer</th><th>Method</th><th>Reference</th><th>Amount</th><th>Receipt</th></tr></thead><tbody>
+      ${allPayments.length ? allPayments.map(payment => `<tr><td>${escapeHTML(payment.date || "—")}</td><td>${escapeHTML(payment.invoiceNumber)}</td><td>${escapeHTML(payment.customerName)}</td><td>${escapeHTML(payment.method || "—")}</td><td>${escapeHTML(payment.reference || "—")}</td><td>${CurrencyManager.format(payment.amount)}</td><td><button type="button" class="payment-receipt-button" data-print-receipt-invoice="${escapeHTML(payment.invoiceId || "")}" data-print-receipt-payment="${escapeHTML(payment.id || "")}">View / Print</button></td></tr>`).join("") : `<tr><td colspan="7" class="empty-state">No payment transactions recorded yet.</td></tr>`}
       </tbody></table></div>
     </section>`;
 
@@ -604,6 +605,7 @@ function renderPaymentsPage(container) {
       method: document.getElementById("paymentMethod").value,
       reference: document.getElementById("paymentReference").value.trim(),
       notes: document.getElementById("paymentNotes").value.trim(),
+      receiptNumber: generateReceiptNumber(),
       createdAt: new Date().toISOString()
     };
     if (!payment.date || !payment.method) return alert("Please enter the payment date and method.");
@@ -615,6 +617,48 @@ function renderPaymentsPage(container) {
     alert(`Payment of ${CurrencyManager.format(payment.amount)} recorded successfully.`);
     showPage("Payments");
   });
+
+  container.querySelectorAll("[data-print-receipt-payment]").forEach(button => {
+    button.addEventListener("click", () => printPaymentReceipt(button.dataset.printReceiptInvoice, button.dataset.printReceiptPayment));
+  });
+}
+
+function generateReceiptNumber() {
+  const existingCount = AppState.invoices.reduce((count, invoice) => count + (Array.isArray(invoice.payments) ? invoice.payments.length : 0), 0);
+  const year = new Date().getFullYear();
+  return `OIS-RCP-${year}-${String(existingCount + 1).padStart(4, "0")}`;
+}
+
+function printPaymentReceipt(invoiceId, paymentId) {
+  const invoice = AppState.invoices.find(item => item.id === invoiceId);
+  if (!invoice) return alert("The invoice for this payment could not be found.");
+  invoice.payments = Array.isArray(invoice.payments) ? invoice.payments : [];
+  const paymentIndex = invoice.payments.findIndex(item => item.id === paymentId);
+  if (paymentIndex < 0) return alert("The selected payment could not be found.");
+  const payment = invoice.payments[paymentIndex];
+  if (!payment.receiptNumber) payment.receiptNumber = generateReceiptNumber();
+  saveApplicationData();
+
+  const seller = invoice.sellerBusiness || AppState.business || {};
+  const cumulativeReceived = invoice.payments.slice(0, paymentIndex + 1).reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const balanceAfterPayment = Math.max(0, (Number(invoice.total) || 0) - cumulativeReceived);
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) return alert("Your browser blocked the receipt window. Allow pop-ups for this site and try again.");
+
+  printWindow.document.write(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escapeHTML(payment.receiptNumber)} - Payment Receipt</title>
+<style>
+*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#17211d;margin:0;padding:28px;background:#fff;font-size:15px}.toolbar{max-width:760px;margin:0 auto 16px;text-align:right}.toolbar button{background:#176b50;color:#fff;border:0;border-radius:6px;padding:11px 18px;font-size:14px;cursor:pointer}.receipt{max-width:760px;margin:0 auto;border:1px solid #dce4df;padding:32px}.header{display:flex;justify-content:space-between;gap:20px;border-bottom:3px solid #176b50;padding-bottom:18px}.business h2{margin:0 0 8px;color:#176b50;font-size:24px}.business p{margin:4px 0;line-height:1.45}.title{text-align:right}.title h1{margin:0 0 8px;font-size:27px}.title span{color:#66736d;font-size:13px}.receipt-meta{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:22px 0}.panel{border:1px solid #dce4df;border-radius:6px;padding:14px}.panel h3{margin:0 0 10px;color:#176b50;font-size:12px;text-transform:uppercase}.panel p{margin:6px 0;line-height:1.45}.amount{margin:22px 0;padding:20px;background:#edf4f0;border-radius:7px;text-align:center}.amount span{display:block;color:#52645a;font-size:13px}.amount strong{display:block;margin-top:7px;color:#14563f;font-size:30px}.details{width:100%;border-collapse:collapse;margin-top:18px}.details td{padding:11px;border-bottom:1px solid #e2e8e4}.details td:last-child{text-align:right;font-weight:600}.balance{margin-top:20px;padding:14px;border:1px solid #dce4df;border-radius:6px}.footer{margin-top:45px;display:flex;justify-content:space-between;gap:20px;color:#66736d;font-size:13px}.signature{width:190px;border-top:1px solid #66736d;text-align:center;padding-top:8px;color:#17211d}@media(max-width:600px){body{padding:8px}.receipt{padding:16px}.header{display:block}.title{text-align:left;margin-top:18px}.receipt-meta{grid-template-columns:1fr}}@media print{body{padding:0}.toolbar{display:none}.receipt{border:0;padding:0;max-width:none}@page{size:A4;margin:18mm}}
+</style></head><body>
+<div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button></div>
+<main class="receipt"><header class="header"><section class="business"><h2>${escapeHTML(seller.name || "Your Business Name")}</h2>${seller.address ? `<p>${escapeHTML(seller.address).replace(/\n/g,"<br>")}</p>` : ""}${seller.phone ? `<p><strong>Phone:</strong> ${escapeHTML(seller.phone)}</p>` : ""}${seller.email ? `<p><strong>Email:</strong> ${escapeHTML(seller.email)}</p>` : ""}${seller.gstin ? `<p><strong>GSTIN:</strong> ${escapeHTML(seller.gstin)}</p>` : ""}</section><section class="title"><h1>PAYMENT RECEIPT</h1><span>Payment acknowledgement</span></section></header>
+<section class="receipt-meta"><div class="panel"><h3>Receipt Details</h3><p><strong>Receipt No:</strong> ${escapeHTML(payment.receiptNumber)}</p><p><strong>Receipt Date:</strong> ${escapeHTML(payment.date || "—")}</p><p><strong>Invoice No:</strong> ${escapeHTML(invoice.number || "—")}</p></div><div class="panel"><h3>Received From</h3><p><strong>${escapeHTML(invoice.customerName || "Customer")}</strong></p>${invoice.customerAddress ? `<p>${escapeHTML(invoice.customerAddress).replace(/\n/g,"<br>")}</p>` : ""}<p><strong>Customer GSTIN:</strong> ${escapeHTML(invoice.customerGSTIN || "—")}</p></div></section>
+<div class="amount"><span>Amount Received</span><strong>${CurrencyManager.format(payment.amount)}</strong></div>
+<table class="details"><tr><td>Payment Method</td><td>${escapeHTML(payment.method || "—")}</td></tr><tr><td>Transaction / Reference ID</td><td>${escapeHTML(payment.reference || "—")}</td></tr>${payment.notes ? `<tr><td>Notes</td><td>${escapeHTML(payment.notes)}</td></tr>` : ""}<tr><td>Invoice Total</td><td>${CurrencyManager.format(invoice.total)}</td></tr><tr><td>Total Received Against Invoice (including this payment)</td><td>${CurrencyManager.format(cumulativeReceived)}</td></tr></table>
+<div class="balance"><strong>Balance Due After This Payment:</strong> ${CurrencyManager.format(balanceAfterPayment)}</div>
+<footer class="footer"><span>Thank you for your payment.</span><span class="signature">Authorised Signature</span></footer></main></body></html>`);
+  printWindow.document.close();
 }
 
 function renderRecentInvoices() {
