@@ -533,14 +533,29 @@ function printInvoice(invoiceId) {
   const invoice = AppState.invoices.find(item => item.id === invoiceId);
   if (!invoice) return;
 
+  // Use the business details saved with this invoice.
+  // Older invoices fall back to the current Business Settings.
+  const seller = invoice.sellerBusiness || AppState.business || {};
+  const sellerName = seller.name || "Your Business Name";
+  const sellerAddress = seller.address || "";
+  const sellerGSTIN = seller.gstin || "";
+  const sellerPhone = seller.phone || "";
+  const sellerEmail = seller.email || "";
+
   const rows = invoice.lines.map(line => `<tr>
-    <td>${escapeHTML(line.description)}</td><td>${escapeHTML(line.hsn || "—")}</td>
-    <td>${line.quantity}</td><td>${CurrencyManager.format(line.rate)}</td><td>${line.gstRate}%</td>
-    <td>${CurrencyManager.format(line.taxable)}</td><td>${CurrencyManager.format(line.tax)}</td>
-    <td>${CurrencyManager.format(line.total)}</td></tr>`).join("");
+    <td>${escapeHTML(line.description)}</td>
+    <td>${escapeHTML(line.hsn || "—")}</td>
+    <td class="number">${line.quantity}</td>
+    <td class="number">${CurrencyManager.format(line.rate)}</td>
+    <td class="number">${line.gstRate}%</td>
+    <td class="number">${CurrencyManager.format(line.taxable)}</td>
+    <td class="number">${CurrencyManager.format(line.tax)}</td>
+    <td class="number">${CurrencyManager.format(line.total)}</td>
+  </tr>`).join("");
 
   const taxRows = invoice.intraState
-    ? `<tr><td>CGST</td><td>${CurrencyManager.format(invoice.cgst)}</td></tr><tr><td>SGST</td><td>${CurrencyManager.format(invoice.sgst)}</td></tr>`
+    ? `<tr><td>CGST</td><td>${CurrencyManager.format(invoice.cgst)}</td></tr>
+       <tr><td>SGST</td><td>${CurrencyManager.format(invoice.sgst)}</td></tr>`
     : `<tr><td>IGST</td><td>${CurrencyManager.format(invoice.igst)}</td></tr>`;
 
   const printWindow = window.open("", "_blank");
@@ -549,64 +564,101 @@ function printInvoice(invoiceId) {
     return;
   }
 
-  printWindow.document.write(`<!DOCTYPE html><html><head><title>${escapeHTML(invoice.number)}</title>
-    <style>
-      body{font-family:Arial,sans-serif;color:#222;padding:32px;max-width:1000px;margin:auto}
-      h1{margin-bottom:4px}.muted{color:#666}table{width:100%;border-collapse:collapse;margin-top:24px}
-      th,td{border:1px solid #ddd;padding:9px;text-align:left;font-size:13px}
-      th{background:#f3f5f4}.totals{width:320px;margin:24px 0 0 auto}.totals td{border:0;border-bottom:1px solid #ddd}
-      .grand{font-size:18px;font-weight:bold}.print{margin-bottom:20px}
-      @media print{.print{display:none}body{padding:0}}
-    </style></head><body>
-    <button class="print" onclick="window.print()">Print / Save as PDF</button>
-    <h1>GST TAX INVOICE</h1><h2>${escapeHTML(invoice.sellerBusiness?.name || "Open Invoice Studio")}</h2>
-    <p>${escapeHTML(invoice.sellerBusiness?.address || "")}${invoice.sellerBusiness?.phone ? "<br>Phone: " + escapeHTML(invoice.sellerBusiness.phone) : ""}${invoice.sellerBusiness?.email ? "<br>Email: " + escapeHTML(invoice.sellerBusiness.email) : ""}<br>GSTIN: ${escapeHTML(invoice.sellerBusiness?.gstin || "—")}</p>
-    <p><strong>Invoice:</strong> ${escapeHTML(invoice.number)}<br><strong>Date:</strong> ${escapeHTML(invoice.date)}<br><strong>Due:</strong> ${escapeHTML(invoice.dueDate || "—")}</p>
-    <h3>Bill To</h3><p>${escapeHTML(invoice.customerName)}<br>${escapeHTML(invoice.customerAddress)}<br>GSTIN: ${escapeHTML(invoice.customerGSTIN || "—")}</p>
-    <p><strong>Place of supply:</strong> ${escapeHTML(invoice.buyerState)}</p>
-    <table><thead><tr><th>Description</th><th>HSN/SAC</th><th>Qty</th><th>Rate</th><th>GST</th><th>Taxable</th><th>Tax</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>
-    <table class="totals"><tr><td>Taxable Amount</td><td>${CurrencyManager.format(invoice.taxable)}</td></tr>${taxRows}
-    <tr class="grand"><td>Grand Total</td><td>${CurrencyManager.format(invoice.total)}</td></tr></table>
-    <p><strong>Notes:</strong> ${escapeHTML(invoice.notes || "—")}</p>
-    <p style="margin-top:60px;text-align:right">Authorised Signature</p>
-    </body></html>`);
+  printWindow.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escapeHTML(invoice.number)} - GST Tax Invoice</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:Arial,Helvetica,sans-serif;color:#17211d;background:#fff;margin:0;padding:28px}
+  .invoice{max-width:1050px;margin:0 auto;border:1px solid #dce4df;padding:30px}
+  .toolbar{max-width:1050px;margin:0 auto 16px;text-align:right}
+  .toolbar button{background:#176b50;color:#fff;border:0;border-radius:6px;padding:11px 18px;font-size:14px;cursor:pointer}
+  .topline{display:flex;justify-content:space-between;gap:24px;border-bottom:3px solid #176b50;padding-bottom:20px}
+  .seller h2{font-size:22px;margin:0 0 8px;color:#176b50}
+  .seller p,.invoice-meta p,.party p{margin:4px 0;line-height:1.45;font-size:13px}
+  .invoice-title{text-align:right;min-width:190px}
+  .invoice-title h1{font-size:25px;margin:0 0 8px;letter-spacing:.5px}
+  .invoice-title span{font-size:12px;color:#66736d}
+  .meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}
+  .panel{border:1px solid #dce4df;border-radius:6px;padding:14px}
+  .panel h3{font-size:12px;text-transform:uppercase;letter-spacing:.7px;color:#176b50;margin:0 0 9px}
+  .panel strong{font-size:15px}
+  .items{width:100%;border-collapse:collapse;margin-top:18px}
+  .items th{background:#edf4f0;color:#244b3b;font-size:11px;text-transform:uppercase}
+  .items th,.items td{border:1px solid #dce4df;padding:10px 8px;text-align:left;font-size:12px}
+  .items .number{text-align:right;white-space:nowrap}
+  .summary-wrap{display:flex;justify-content:flex-end;margin-top:18px}
+  .summary{width:340px;border-collapse:collapse}
+  .summary td{padding:9px 10px;border-bottom:1px solid #e2e8e4;font-size:13px}
+  .summary td:last-child{text-align:right;white-space:nowrap}
+  .summary .grand td{background:#edf4f0;color:#14563f;font-weight:bold;font-size:16px;border-top:2px solid #176b50}
+  .notes{margin-top:22px;border-top:1px solid #dce4df;padding-top:14px;font-size:13px;line-height:1.5}
+  .footer{display:flex;justify-content:space-between;gap:24px;margin-top:55px;font-size:12px}
+  .signature{width:220px;text-align:center;border-top:1px solid #64736b;padding-top:8px}
+  .muted{color:#66736d}
+  @media(max-width:700px){body{padding:8px}.invoice{padding:14px}.topline{display:block}.invoice-title{text-align:left;margin-top:18px}.meta-grid{grid-template-columns:1fr}.items{font-size:10px}.items th,.items td{padding:5px 3px;font-size:10px}.summary{width:100%}}
+  @media print{body{padding:0}.toolbar{display:none}.invoice{border:0;padding:0;max-width:none}@page{size:A4;margin:14mm}}
+</style>
+</head>
+<body>
+<div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button></div>
+<main class="invoice">
+  <header class="topline">
+    <section class="seller">
+      <h2>${escapeHTML(sellerName)}</h2>
+      ${sellerAddress ? `<p>${escapeHTML(sellerAddress).replace(/\n/g, "<br>")}</p>` : ""}
+      ${sellerGSTIN ? `<p><strong>GSTIN:</strong> ${escapeHTML(sellerGSTIN)}</p>` : ""}
+      ${sellerPhone ? `<p><strong>Phone:</strong> ${escapeHTML(sellerPhone)}</p>` : ""}
+      ${sellerEmail ? `<p><strong>Email:</strong> ${escapeHTML(sellerEmail)}</p>` : ""}
+      <p class="muted">${escapeHTML(invoice.sellerState || seller.state || "")}</p>
+    </section>
+    <section class="invoice-title">
+      <h1>GST TAX INVOICE</h1>
+      <span>ORIGINAL FOR RECIPIENT</span>
+    </section>
+  </header>
+
+  <section class="meta-grid">
+    <div class="panel invoice-meta">
+      <h3>Invoice Details</h3>
+      <p><strong>Invoice No:</strong> ${escapeHTML(invoice.number)}</p>
+      <p><strong>Invoice Date:</strong> ${escapeHTML(invoice.date)}</p>
+      <p><strong>Due Date:</strong> ${escapeHTML(invoice.dueDate || "—")}</p>
+      <p><strong>Place of Supply:</strong> ${escapeHTML(invoice.buyerState || "—")}</p>
+    </div>
+    <div class="panel party">
+      <h3>Bill To</h3>
+      <p><strong>${escapeHTML(invoice.customerName)}</strong></p>
+      ${invoice.customerAddress ? `<p>${escapeHTML(invoice.customerAddress).replace(/\n/g, "<br>")}</p>` : ""}
+      <p><strong>GSTIN:</strong> ${escapeHTML(invoice.customerGSTIN || "—")}</p>
+    </div>
+  </section>
+
+  <table class="items">
+    <thead><tr><th>Description</th><th>HSN/SAC</th><th>Qty</th><th>Rate</th><th>GST</th><th>Taxable</th><th>Tax</th><th>Total</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+
+  <div class="summary-wrap">
+    <table class="summary">
+      <tr><td>Taxable Amount</td><td>${CurrencyManager.format(invoice.taxable)}</td></tr>
+      ${taxRows}
+      <tr class="grand"><td>Grand Total</td><td>${CurrencyManager.format(invoice.total)}</td></tr>
+    </table>
+  </div>
+
+  <section class="notes"><strong>Notes / Terms:</strong><br>${escapeHTML(invoice.notes || "—").replace(/\n/g, "<br>")}</section>
+  <footer class="footer">
+    <div class="muted">Thank you for your business.</div>
+    <div class="signature">Authorised Signature</div>
+  </footer>
+</main>
+</body>
+</html>`);
   printWindow.document.close();
-}
-
-
-/* BUSINESS SETTINGS */
-
-function renderBusinessSettings(container) {
-  const business = AppState.business || {};
-  const states = INDIAN_STATES.map(state => `<option value="${escapeHTML(state)}" ${business.state === state ? "selected" : ""}>${escapeHTML(state)}</option>`).join("");
-  container.innerHTML = `
-    <div class="section-heading"><h2>Business Settings</h2><p>Add your business details. These will appear on newly created invoices.</p></div>
-    <form id="businessSettingsForm" class="invoice-form-grid">
-      <div><label for="businessName">Business / Legal Name *</label><input id="businessName" maxlength="120" required value="${escapeHTML(business.name || "")}" placeholder="Your business name"></div>
-      <div><label for="businessGSTIN">GSTIN</label><input id="businessGSTIN" maxlength="15" value="${escapeHTML(business.gstin || "")}" placeholder="15-character GSTIN"></div>
-      <div><label for="businessPhone">Phone</label><input id="businessPhone" maxlength="20" value="${escapeHTML(business.phone || "")}" placeholder="Business phone"></div>
-      <div><label for="businessEmail">Email</label><input id="businessEmail" type="email" maxlength="120" value="${escapeHTML(business.email || "")}" placeholder="Business email"></div>
-      <div><label for="businessState">Business State *</label><select id="businessState" required><option value="">Select state</option>${states}</select></div>
-      <div class="full-width"><label for="businessAddress">Business Address</label><textarea id="businessAddress" rows="3" maxlength="500" placeholder="Full business address">${escapeHTML(business.address || "")}</textarea></div>
-      <div class="invoice-actions full-width"><button type="submit" class="primary-button">Save Business Details</button></div>
-    </form>`;
-  document.getElementById("businessSettingsForm").addEventListener("submit", event => {
-    event.preventDefault();
-    AppState.business = {
-      name: document.getElementById("businessName").value.trim(),
-      gstin: document.getElementById("businessGSTIN").value.trim().toUpperCase(),
-      phone: document.getElementById("businessPhone").value.trim(),
-      email: document.getElementById("businessEmail").value.trim(),
-      state: document.getElementById("businessState").value,
-      address: document.getElementById("businessAddress").value.trim()
-    };
-    if (AppState.business.gstin && !/^[0-9A-Z]{15}$/.test(AppState.business.gstin)) {
-      alert("Please enter a valid 15-character GSTIN, or leave it blank.");
-      return;
-    }
-    saveApplicationData();
-    alert("Business details saved. They will appear on new invoices.");
-  });
 }
 
 /* START APPLICATION */
