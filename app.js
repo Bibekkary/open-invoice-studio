@@ -200,9 +200,11 @@ function initialiseSidebarNavigation() {
 
   const customerPage = document.getElementById("customerPage");
 
-  const dashboardSections = mainContent.querySelectorAll(
+ const dashboardSections = Array.from(mainContent.children).filter(
+  section => section.matches(
     ".welcome-section, .stats-grid, .content-section"
-  );
+  )
+);
 
   const footer = mainContent.querySelector(".main-footer");
 
