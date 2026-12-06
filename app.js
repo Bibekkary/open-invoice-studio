@@ -572,34 +572,34 @@ function printInvoice(invoiceId) {
 <title>${escapeHTML(invoice.number)} - GST Tax Invoice</title>
 <style>
   *{box-sizing:border-box}
-  body{font-family:Arial,Helvetica,sans-serif;color:#17211d;background:#fff;margin:0;padding:28px}
+  body{font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#17211d;background:#fff;margin:0;padding:28px}
   .invoice{max-width:1050px;margin:0 auto;border:1px solid #dce4df;padding:30px}
   .toolbar{max-width:1050px;margin:0 auto 16px;text-align:right}
   .toolbar button{background:#176b50;color:#fff;border:0;border-radius:6px;padding:11px 18px;font-size:14px;cursor:pointer}
   .topline{display:flex;justify-content:space-between;gap:24px;border-bottom:3px solid #176b50;padding-bottom:20px}
-  .seller h2{font-size:22px;margin:0 0 8px;color:#176b50}
-  .seller p,.invoice-meta p,.party p{margin:4px 0;line-height:1.45;font-size:13px}
+  .seller h2{font-size:25px;margin:0 0 9px;color:#176b50}
+  .seller p,.invoice-meta p,.party p{margin:5px 0;line-height:1.5;font-size:15px}
   .invoice-title{text-align:right;min-width:190px}
-  .invoice-title h1{font-size:25px;margin:0 0 8px;letter-spacing:.5px}
-  .invoice-title span{font-size:12px;color:#66736d}
+  .invoice-title h1{font-size:28px;margin:0 0 9px;letter-spacing:.5px}
+  .invoice-title span{font-size:13px;color:#66736d}
   .meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}
   .panel{border:1px solid #dce4df;border-radius:6px;padding:14px}
-  .panel h3{font-size:12px;text-transform:uppercase;letter-spacing:.7px;color:#176b50;margin:0 0 9px}
-  .panel strong{font-size:15px}
+  .panel h3{font-size:13px;text-transform:uppercase;letter-spacing:.7px;color:#176b50;margin:0 0 10px}
+  .panel strong{font-size:16px}
   .items{width:100%;border-collapse:collapse;margin-top:18px}
-  .items th{background:#edf4f0;color:#244b3b;font-size:11px;text-transform:uppercase}
-  .items th,.items td{border:1px solid #dce4df;padding:10px 8px;text-align:left;font-size:12px}
+  .items th{background:#edf4f0;color:#244b3b;font-size:12px;text-transform:uppercase}
+  .items th,.items td{border:1px solid #dce4df;padding:11px 9px;text-align:left;font-size:13.5px}
   .items .number{text-align:right;white-space:nowrap}
   .summary-wrap{display:flex;justify-content:flex-end;margin-top:18px}
   .summary{width:340px;border-collapse:collapse}
-  .summary td{padding:9px 10px;border-bottom:1px solid #e2e8e4;font-size:13px}
+  .summary td{padding:10px 11px;border-bottom:1px solid #e2e8e4;font-size:15px}
   .summary td:last-child{text-align:right;white-space:nowrap}
-  .summary .grand td{background:#edf4f0;color:#14563f;font-weight:bold;font-size:16px;border-top:2px solid #176b50}
-  .notes{margin-top:22px;border-top:1px solid #dce4df;padding-top:14px;font-size:13px;line-height:1.5}
-  .footer{display:flex;justify-content:space-between;gap:24px;margin-top:55px;font-size:12px}
+  .summary .grand td{background:#edf4f0;color:#14563f;font-weight:bold;font-size:18px;border-top:2px solid #176b50}
+  .notes{margin-top:22px;border-top:1px solid #dce4df;padding-top:14px;font-size:15px;line-height:1.6}
+  .footer{display:flex;justify-content:space-between;gap:24px;margin-top:55px;font-size:14px}
   .signature{width:220px;text-align:center;border-top:1px solid #64736b;padding-top:8px}
   .muted{color:#66736d}
-  @media(max-width:700px){body{padding:8px}.invoice{padding:14px}.topline{display:block}.invoice-title{text-align:left;margin-top:18px}.meta-grid{grid-template-columns:1fr}.items{font-size:10px}.items th,.items td{padding:5px 3px;font-size:10px}.summary{width:100%}}
+  @media(max-width:700px){body{padding:8px}.invoice{padding:14px}.topline{display:block}.invoice-title{text-align:left;margin-top:18px}.meta-grid{grid-template-columns:1fr}.items{font-size:11px}.items th,.items td{padding:6px 4px;font-size:11px}.summary{width:100%}}
   @media print{body{padding:0}.toolbar{display:none}.invoice{border:0;padding:0;max-width:none}@page{size:A4;margin:14mm}}
 </style>
 </head>
