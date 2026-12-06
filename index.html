@@ -197,6 +197,122 @@
         </div>
       </section>
 
+
+      
+<!-- CUSTOMER MANAGEMENT PAGE -->
+<section class="customer-page" id="customerPage" hidden>
+
+  <div class="section-heading section-heading-row">
+    <div>
+      <h2>Customer Directory</h2>
+      <p>Manage your individual and business customers.</p>
+    </div>
+
+    <button class="primary-button" id="addCustomerBtn" type="button">
+      + Add Customer
+    </button>
+  </div>
+
+  <!-- CUSTOMER SUMMARY -->
+  <div class="stats-grid customer-stats">
+
+    <div class="stat-card">
+      <div class="stat-heading">Total Customers</div>
+      <div class="stat-value" id="customerCount">0</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-heading">Businesses</div>
+      <div class="stat-value" id="businessCount">0</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-heading">Individuals</div>
+      <div class="stat-value" id="individualCount">0</div>
+    </div>
+
+  </div>
+
+  <!-- SEARCH -->
+  <div class="content-section">
+    <input
+      type="search"
+      id="customerSearch"
+      placeholder="Search by name, phone or email..."
+      aria-label="Search customers"
+    >
+  </div>
+
+  <!-- CUSTOMER FORM -->
+  <div class="content-section" id="customerFormSection" hidden>
+
+    <h2 id="customerFormTitle">Add New Customer</h2>
+
+    <form id="customerForm">
+
+      <label for="customerName">Customer Name *</label>
+      <input id="customerName" type="text" required maxlength="120">
+
+      <label for="customerType">Customer Type *</label>
+      <select id="customerType" required>
+        <option value="individual">Individual</option>
+        <option value="business">Business</option>
+      </select>
+
+      <label for="customerPhone">Phone Number</label>
+      <input id="customerPhone" type="tel" maxlength="30">
+
+      <label for="customerEmail">Email Address</label>
+      <input id="customerEmail" type="email" maxlength="254">
+
+      <label for="customerTaxId">Tax Identification Number / GSTIN</label>
+      <input id="customerTaxId" type="text" maxlength="50">
+
+      <label for="customerAddress">Billing Address</label>
+      <textarea id="customerAddress" rows="3" maxlength="1000"></textarea>
+
+      <label for="customerNotes">Additional Notes</label>
+      <textarea id="customerNotes" rows="3" maxlength="2000"></textarea>
+
+      <button type="submit" class="primary-button">
+        Save Customer
+      </button>
+
+      <button type="button" id="cancelCustomerBtn">
+        Cancel
+      </button>
+
+    </form>
+
+  </div>
+
+  <!-- CUSTOMER TABLE -->
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>Customer Name</th>
+          <th>Type</th>
+          <th>Phone</th>
+          <th>Email</th>
+          <th>Tax ID / GSTIN</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+
+      <tbody id="customerTableBody">
+        <tr>
+          <td colspan="6" class="empty-state">
+            No customers found. Add your first customer.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</section>
+
+      
       <!-- FOOTER -->
       <footer class="main-footer">
         <span>© 2026 Open Invoice Studio</span>
