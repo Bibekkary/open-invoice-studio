@@ -17,7 +17,7 @@ const AppState = {
   invoices: [],
   customers: [],
   products: [],
-  business: { name: "", gstin: "", phone: "", email: "", address: "", state: "" },
+  business: { name: "", gstin: "", phone: "", email: "", address: "", state: "", logo: "", bankAccountName: "", bankName: "", accountNumber: "", ifsc: "", upiId: "" },
   editingCustomerId: null
 };
 
@@ -577,7 +577,7 @@ function printInvoice(invoiceId) {
   .toolbar{max-width:1050px;margin:0 auto 16px;text-align:right}
   .toolbar button{background:#176b50;color:#fff;border:0;border-radius:6px;padding:11px 18px;font-size:14px;cursor:pointer}
   .topline{display:flex;justify-content:space-between;gap:24px;border-bottom:3px solid #176b50;padding-bottom:20px}
-  .seller h2{font-size:25px;margin:0 0 9px;color:#176b50}
+  .business-logo{display:block;max-width:135px;max-height:75px;object-fit:contain;margin:0 0 10px}\n  .seller h2{font-size:25px;margin:0 0 9px;color:#176b50}
   .seller p,.invoice-meta p,.party p{margin:5px 0;line-height:1.5;font-size:15px}
   .invoice-title{text-align:right;min-width:190px}
   .invoice-title h1{font-size:28px;margin:0 0 9px;letter-spacing:.5px}
@@ -595,7 +595,9 @@ function printInvoice(invoiceId) {
   .summary td{padding:10px 11px;border-bottom:1px solid #e2e8e4;font-size:15px}
   .summary td:last-child{text-align:right;white-space:nowrap}
   .summary .grand td{background:#edf4f0;color:#14563f;font-weight:bold;font-size:18px;border-top:2px solid #176b50}
-  .notes{margin-top:22px;border-top:1px solid #dce4df;padding-top:14px;font-size:15px;line-height:1.6}
+  .notes{margin-top:22px;border-top:1px solid #dce4df;padding-top:14px;font-size:15px;line-height:1.6}\n  .payment-details{margin-top:18px;padding:13px 15px;border:1px solid #dce4df;border-radius:6px;font-size:14px;line-height:1.5}\n  .payment-details h3{margin:0 0 8px;color:#176b50;font-size:13px;text-transform:uppercase}\n  .payment-details p{margin:3px 0}
+  .payment-qr{display:flex;align-items:center;gap:14px;margin-top:12px}
+  .payment-qr img{width:120px;height:120px;object-fit:contain;border:1px solid #dce4df;padding:5px}
   .footer{display:flex;justify-content:space-between;gap:24px;margin-top:55px;font-size:14px}
   .signature{width:220px;text-align:center;border-top:1px solid #64736b;padding-top:8px}
   .muted{color:#66736d}
@@ -608,6 +610,7 @@ function printInvoice(invoiceId) {
 <main class="invoice">
   <header class="topline">
     <section class="seller">
+      ${seller.logo ? `<img class="business-logo" src="${seller.logo}" alt="Business logo">` : ""}
       <h2>${escapeHTML(sellerName)}</h2>
       ${sellerAddress ? `<p>${escapeHTML(sellerAddress).replace(/\n/g, "<br>")}</p>` : ""}
       ${sellerGSTIN ? `<p><strong>GSTIN:</strong> ${escapeHTML(sellerGSTIN)}</p>` : ""}
@@ -651,6 +654,16 @@ function printInvoice(invoiceId) {
   </div>
 
   <section class="notes"><strong>Notes / Terms:</strong><br>${escapeHTML(invoice.notes || "—").replace(/\n/g, "<br>")}</section>
+  ${(seller.bankAccountName || seller.bankName || seller.accountNumber || seller.ifsc || seller.upiId || seller.upiQr) ? `
+  <section class="payment-details">
+    <h3>Bank & Payment Details</h3>
+    ${seller.bankAccountName ? `<p><strong>Account Holder:</strong> ${escapeHTML(seller.bankAccountName)}</p>` : ""}
+    ${seller.bankName ? `<p><strong>Bank:</strong> ${escapeHTML(seller.bankName)}</p>` : ""}
+    ${seller.accountNumber ? `<p><strong>Account Number:</strong> ${escapeHTML(seller.accountNumber)}</p>` : ""}
+    ${seller.ifsc ? `<p><strong>IFSC:</strong> ${escapeHTML(seller.ifsc)}</p>` : ""}
+    ${seller.upiId ? `<p><strong>UPI ID:</strong> ${escapeHTML(seller.upiId)}</p>` : ""}
+    ${seller.upiQr ? `<div class="payment-qr"><p><strong>Scan &amp; Pay using any supported UPI app</strong></p><img src="${seller.upiQr}" alt="Business UPI payment QR code"></div>` : ""}
+  </section>` : ""}
   <footer class="footer">
     <div class="muted">Thank you for your business.</div>
     <div class="signature">Authorised Signature</div>
@@ -659,6 +672,145 @@ function printInvoice(invoiceId) {
 </body>
 </html>`);
   printWindow.document.close();
+}
+
+
+/* BUSINESS SETTINGS */
+
+function renderBusinessSettings(container) {
+  const business = AppState.business || {};
+  const states = INDIAN_STATES.map(state =>
+    `<option value="${escapeHTML(state)}" ${business.state === state ? "selected" : ""}>${escapeHTML(state)}</option>`
+  ).join("");
+
+  container.innerHTML = `
+    <div class="section-heading">
+      <h2>Business Settings</h2>
+      <p>Manage the details displayed on your invoices. Your information is stored in this browser.</p>
+    </div>
+    <form id="businessSettingsForm" class="invoice-form-grid">
+      <div><label for="businessName">Business / Legal Name *</label><input id="businessName" maxlength="120" required value="${escapeHTML(business.name || "")}" placeholder="Your business name"></div>
+      <div><label for="businessGSTIN">GSTIN</label><input id="businessGSTIN" maxlength="15" value="${escapeHTML(business.gstin || "")}" placeholder="15-character GSTIN"></div>
+      <div><label for="businessPhone">Phone</label><input id="businessPhone" maxlength="20" value="${escapeHTML(business.phone || "")}" placeholder="Business phone"></div>
+      <div><label for="businessEmail">Email</label><input id="businessEmail" type="email" maxlength="120" value="${escapeHTML(business.email || "")}" placeholder="Business email"></div>
+      <div><label for="businessState">Business State *</label><select id="businessState" required><option value="">Select state</option>${states}</select></div>
+      <div class="full-width"><label for="businessAddress">Business Address</label><textarea id="businessAddress" rows="3" maxlength="500" placeholder="Full business address">${escapeHTML(business.address || "")}</textarea></div>
+
+      <div class="full-width"><h3>Business Logo</h3>
+        <p class="muted">Upload a PNG, JPG or WebP logo (maximum 300 KB). It will be stored in this browser.</p>
+        <input id="businessLogo" type="file" accept="image/png,image/jpeg,image/webp">
+        <div id="businessLogoPreview" style="margin-top:10px">
+          ${business.logo ? `<img src="${business.logo}" alt="Business logo preview" style="max-width:150px;max-height:90px;object-fit:contain">` : `<span class="muted">No logo uploaded.</span>`}
+        </div>
+        <button type="button" id="removeBusinessLogoBtn">Remove logo</button>
+      </div>
+
+      <div class="full-width"><h3>Bank & Payment Details</h3></div>
+      <div><label for="bankAccountName">Account Holder Name</label><input id="bankAccountName" maxlength="120" value="${escapeHTML(business.bankAccountName || "")}" placeholder="Name on bank account"></div>
+      <div><label for="bankName">Bank Name</label><input id="bankName" maxlength="120" value="${escapeHTML(business.bankName || "")}" placeholder="Bank name"></div>
+      <div><label for="accountNumber">Account Number</label><input id="accountNumber" maxlength="40" value="${escapeHTML(business.accountNumber || "")}" placeholder="Bank account number"></div>
+      <div><label for="ifsc">IFSC Code</label><input id="ifsc" maxlength="11" value="${escapeHTML(business.ifsc || "")}" placeholder="11-character IFSC"></div>
+      <div><label for="upiId">UPI ID</label><input id="upiId" maxlength="100" value="${escapeHTML(business.upiId || "")}" placeholder="name@bank"></div>
+      <div class="full-width"><label for="upiQrImage">UPI Payment QR Code</label>
+        <p class="muted">Upload the QR image provided by your bank or UPI app (PNG, JPG or WebP; maximum 300 KB).</p>
+        <input id="upiQrImage" type="file" accept="image/png,image/jpeg,image/webp">
+        <div id="upiQrPreview" style="margin-top:10px">
+          ${business.upiQr ? `<img src="${business.upiQr}" alt="UPI payment QR preview" style="width:130px;height:130px;object-fit:contain">` : `<span class="muted">No UPI QR uploaded.</span>`}
+        </div>
+        <button type="button" id="removeUpiQrBtn">Remove UPI QR</button>
+      </div>
+
+      <div class="invoice-actions full-width"><button type="submit" class="primary-button">Save Business Details</button></div>
+    </form>`;
+
+  const logoInput = document.getElementById("businessLogo");
+  const logoPreview = document.getElementById("businessLogoPreview");
+
+  logoInput.addEventListener("change", () => {
+    const file = logoInput.files && logoInput.files[0];
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      alert("Please choose a PNG, JPG or WebP image.");
+      logoInput.value = "";
+      return;
+    }
+    if (file.size > 300 * 1024) {
+      alert("Please choose a logo smaller than 300 KB.");
+      logoInput.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      AppState.business.logo = String(reader.result || "");
+      logoPreview.innerHTML = `<img src="${AppState.business.logo}" alt="Business logo preview" style="max-width:150px;max-height:90px;object-fit:contain">`;
+    };
+    reader.onerror = () => alert("The logo could not be read. Please try another image.");
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById("removeBusinessLogoBtn").addEventListener("click", () => {
+    AppState.business.logo = "";
+    logoInput.value = "";
+    logoPreview.innerHTML = `<span class="muted">No logo uploaded.</span>`;
+  });
+
+  const qrInput = document.getElementById("upiQrImage");
+  const qrPreview = document.getElementById("upiQrPreview");
+  qrInput.addEventListener("change", () => {
+    const file = qrInput.files && qrInput.files[0];
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      alert("Please choose a PNG, JPG or WebP QR image.");
+      qrInput.value = "";
+      return;
+    }
+    if (file.size > 300 * 1024) {
+      alert("Please choose a QR image smaller than 300 KB.");
+      qrInput.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      AppState.business.upiQr = String(reader.result || "");
+      qrPreview.innerHTML = `<img src="${AppState.business.upiQr}" alt="UPI payment QR preview" style="width:130px;height:130px;object-fit:contain">`;
+    };
+    reader.onerror = () => alert("The QR image could not be read. Please try another image.");
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById("removeUpiQrBtn").addEventListener("click", () => {
+    AppState.business.upiQr = "";
+    qrInput.value = "";
+    qrPreview.innerHTML = `<span class="muted">No UPI QR uploaded.</span>`;
+  });
+
+  document.getElementById("businessSettingsForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const gstin = document.getElementById("businessGSTIN").value.trim().toUpperCase();
+    if (gstin && !/^[0-9A-Z]{15}$/.test(gstin)) {
+      alert("Please enter a valid 15-character GSTIN, or leave it blank.");
+      return;
+    }
+    const existingLogo = AppState.business.logo || "";
+    AppState.business = {
+      ...AppState.business,
+      name: document.getElementById("businessName").value.trim(),
+      gstin,
+      phone: document.getElementById("businessPhone").value.trim(),
+      email: document.getElementById("businessEmail").value.trim(),
+      state: document.getElementById("businessState").value,
+      address: document.getElementById("businessAddress").value.trim(),
+      logo: existingLogo,
+      upiQr: AppState.business.upiQr || "",
+      bankAccountName: document.getElementById("bankAccountName").value.trim(),
+      bankName: document.getElementById("bankName").value.trim(),
+      accountNumber: document.getElementById("accountNumber").value.trim(),
+      ifsc: document.getElementById("ifsc").value.trim().toUpperCase(),
+      upiId: document.getElementById("upiId").value.trim()
+    };
+    saveApplicationData();
+    alert("Business, logo and payment details saved in this browser.");
+  });
 }
 
 /* START APPLICATION */
