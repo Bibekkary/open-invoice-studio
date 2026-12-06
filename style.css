@@ -543,3 +543,10 @@ a:focus-visible {
     font-size: 11px;
   }
 }
+
+
+/* FIX: Ensure hidden sections stay hidden */
+[hidden] {
+  display: none !important;
+}
+
