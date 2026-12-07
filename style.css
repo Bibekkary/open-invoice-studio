@@ -2859,6 +2859,98 @@ table:has(#recentInvoices) th {
   }
 }
 
+
+/* =========================================
+   INVOICES PAGE - UI POLISH
+========================================= */
+
+/* Invoice table container */
+#invoices table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+/* Table header */
+#invoices table thead th {
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 17px 20px;
+    border-bottom: 1px solid #e8edf2;
+}
+
+/* Table cells */
+#invoices table tbody td {
+    padding: 18px 20px;
+    font-size: 13px;
+    color: #334155;
+    border-bottom: 1px solid #edf0f3;
+    vertical-align: middle;
+}
+
+/* Row hover */
+#invoices table tbody tr {
+    transition: background 0.2s ease;
+}
+
+#invoices table tbody tr:hover {
+    background: #f8fbfa;
+}
+
+/* Remove last row border */
+#invoices table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* Invoice number */
+#invoices table tbody td:first-child {
+    font-weight: 600;
+    color: #1e293b;
+}
+
+/* Amount column */
+#invoices table tbody td:nth-child(4) {
+    font-weight: 600;
+    color: #0f172a;
+}
+
+/* View / Print buttons */
+#invoices table button {
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #bbf7d0;
+    border-radius: 7px;
+    padding: 8px 13px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+#invoices table button:hover {
+    background: #047857;
+    color: #ffffff;
+    border-color: #047857;
+    transform: translateY(-1px);
+}
+
+/* Create Invoice button */
+#invoices #createInvoiceBtn,
+#invoices .create-invoice-btn {
+    transition: all 0.2s ease;
+}
+
+#invoices #createInvoiceBtn:hover,
+#invoices .create-invoice-btn:hover {
+    background: #116b50;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 15px rgba(15, 118, 90, 0.18);
+}
+
 #invoiceForm .invoice-actions {
   padding-top: 0;
 }
