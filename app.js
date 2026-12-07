@@ -535,18 +535,50 @@ container.innerHTML = `
   document.getElementById("newInvoiceFromList").addEventListener("click", () => showPage("Create Invoice"));
   const tbody = document.getElementById("invoiceListBody");
 
-  if (!AppState.invoices.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No invoices yet. Create your first invoice.</td></tr>`;
-  } else {
-    tbody.innerHTML = AppState.invoices.map(invoice => {
-      const due = Math.max(0, Number(invoice.total) - Number(invoice.paid || 0));
-      const status = due <= 0 ? "Paid" : Number(invoice.paid) > 0 ? "Partially Paid" : "Unpaid";
-      return `<tr><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.customerName)}</td>
-        <td>${escapeHTML(invoice.date)}</td><td>${CurrencyManager.format(invoice.total)}</td>
-        <td><span class="invoice-status-badge ${status === "Paid" ? "status-paid" : status === "Partially Paid" ? "status-partial" : "status-unpaid"}">${status}</span></td><td><button type="button" data-view-invoice="${escapeHTML(invoice.id)}">View / Print</button></td></tr>`;
-       
-    }).join("");
-  }
+ 
+const renderInvoiceRows = () => {
+    const searchTerm = document.getElementById("invoiceSearch").value.trim().toLowerCase();
+    const selectedStatus = document.getElementById("invoiceStatusFilter").value;
+
+    const filteredInvoices = AppState.invoices.filter(invoice => {
+        const due = Math.max(0, Number(invoice.total) - Number(invoice.paid || 0));
+        const status = due <= 0 ? "Paid" : Number(invoice.paid || 0) > 0 ? "Partially Paid" : "Unpaid";
+
+        const matchesSearch =
+            String(invoice.number || "").toLowerCase().includes(searchTerm) ||
+            String(invoice.customerName || "").toLowerCase().includes(searchTerm);
+
+        const matchesStatus = selectedStatus === "All" || status === selectedStatus;
+
+        return matchesSearch && matchesStatus;
+    });
+
+    if (!AppState.invoices.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No invoices yet. Create your first invoice.</td></tr>';
+    } else if (!filteredInvoices.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No matching invoices found.</td></tr>';
+    } else {
+        tbody.innerHTML = filteredInvoices.map(invoice => {
+            const due = Math.max(0, Number(invoice.total) - Number(invoice.paid || 0));
+            const status = due <= 0 ? "Paid" : Number(invoice.paid || 0) > 0 ? "Partially Paid" : "Unpaid";
+
+            return `<tr>
+                <td>${escapeHTML(invoice.number)}</td>
+                <td>${escapeHTML(invoice.customerName)}</td>
+                <td>${escapeHTML(invoice.date)}</td>
+                <td>${CurrencyManager.format(invoice.total)}</td>
+                <td><span class="invoice-status-badge ${status === "Paid" ? "status-paid" : status === "Partially Paid" ? "status-partial" : "status-unpaid"}">${status}</span></td>
+                <td><button type="button" data-view-invoice="${escapeHTML(invoice.id)}">View / Print</button></td>
+            </tr>`;
+        }).join("");
+    }
+};
+
+document.getElementById("invoiceSearch").addEventListener("input", renderInvoiceRows);
+document.getElementById("invoiceStatusFilter").addEventListener("change", renderInvoiceRows);
+
+renderInvoiceRows();
+
 
   tbody.addEventListener("click", event => {
     const button = event.target.closest("[data-view-invoice]");
