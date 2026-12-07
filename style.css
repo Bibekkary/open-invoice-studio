@@ -2172,3 +2172,18 @@ textarea:focus-visible {
   .reports-summary-card,
   .reports-panel { break-inside: avoid; box-shadow: none; }
 }
+
+/* Reports page — normalize action button heights */
+.reports-actions #exportReportsBtn,
+.reports-actions #printReportsBtn,
+.reports-filter-fields #applyReportFilterBtn,
+.reports-filter-fields #resetReportFilterBtn {
+  height: 44px !important;
+  min-height: 44px !important;
+  max-height: 44px !important;
+  padding: 0 18px !important;
+  line-height: 1.2 !important;
+  box-sizing: border-box;
+  align-self: center;
+  flex: 0 0 auto;
+}
