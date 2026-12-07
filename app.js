@@ -890,17 +890,37 @@ function printPaymentReceipt(invoiceId, paymentId) {
 function renderRecentInvoices() {
   const tbody = document.getElementById("recentInvoices");
   if (!tbody) return;
+
   if (!AppState.invoices.length) {
     tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No invoices yet. Create your first invoice to get started.</td></tr>`;
     return;
   }
+
   tbody.innerHTML = AppState.invoices.slice(0, 5).map(invoice => {
     const due = Math.max(0, Number(invoice.total) - Number(invoice.paid || 0));
-    const status = due <= 0 ? "Paid" : Number(invoice.paid) > 0 ? "Partially Paid" : "Unpaid";
-    return `<tr><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.customerName)}</td>
-      <td>${escapeHTML(invoice.date)}</td><td>${CurrencyManager.format(invoice.total)}</td><td>${status}</td></tr>`;
+
+    const status = due <= 0
+      ? "Paid"
+      : Number(invoice.paid) > 0
+        ? "Partially Paid"
+        : "Unpaid";
+
+    const statusClass = due <= 0
+      ? "paid"
+      : Number(invoice.paid) > 0
+        ? "partial"
+        : "unpaid";
+
+    return `<tr>
+      <td>${escapeHTML(invoice.number)}</td>
+      <td>${escapeHTML(invoice.customerName)}</td>
+      <td>${escapeHTML(invoice.date)}</td>
+      <td>${CurrencyManager.format(invoice.total)}</td>
+      <td><span class="payment-status-pill ${statusClass}">${status}</span></td>
+    </tr>`;
   }).join("");
 }
+
 
 function printInvoice(invoiceId) {
   const invoice = AppState.invoices.find(item => item.id === invoiceId);
