@@ -19,8 +19,7 @@ const AppState = {
   products: [],
   expenses: [],
   business: { name: "", gstin: "", phone: "", email: "", address: "", state: "", logo: "", bankAccountName: "", bankName: "", accountNumber: "", ifsc: "", upiId: "" },
-  editingCustomerId: null,
-   editingInvoiceId: null
+  editingCustomerId: null
 };
 
 const StorageManager = {
@@ -123,7 +122,6 @@ function showPage(pageName, title = pageName) {
 
   const isDashboard = pageName === "Dashboard";
   const isCustomers = pageName === "Customers";
-  const isBusinessSettings = pageName === "Business Settings";
 
   dashboardSections.forEach(section => { section.hidden = !isDashboard; });
   if (customerPage) customerPage.hidden = !isCustomers;
@@ -146,6 +144,7 @@ function showPage(pageName, title = pageName) {
     else if (pageName === "Expenses") renderExpensesPage(pageView);
     else if (pageName === "Reports") renderReportsPage(pageView);
     else if (pageName === "Business Settings") renderBusinessSettings(pageView);
+    else if (pageName === "Help & Support") renderHelpSupportPage(pageView);
     else {
       const h2 = document.createElement("h2");
       h2.textContent = title;
@@ -585,51 +584,10 @@ document.getElementById("invoiceStatusFilter").addEventListener("change", render
 renderInvoiceRows();
 
 
-tbody.addEventListener("click", event => {
-    const viewButton = event.target.closest("[data-view-invoice]");
-
-    if (viewButton) {
-        printInvoice(viewButton.dataset.viewInvoice);
-        return;
-    }
-
-   const editButton = event.target.closest("[data-edit-invoice]");
-
-if (editButton) {
-    const invoiceId = editButton.dataset.editInvoice;
-    const invoice = AppState.invoices.find(item => item.id === invoiceId);
-
-    if (!invoice) return;
-
-    AppState.editingInvoiceId = invoiceId;
-    showPage("Create Invoice");
-    return;
-}
- 
-    const deleteButton = event.target.closest("[data-delete-invoice]");
-
-    if (deleteButton) {
-        const invoiceId = deleteButton.dataset.deleteInvoice;
-        const invoice = AppState.invoices.find(item => item.id === invoiceId);
-
-        if (!invoice) return;
-
-        const confirmed = confirm(
-            `Are you sure you want to delete invoice ${invoice.number}? This cannot be undone.`
-        );
-
-        if (!confirmed) return;
-
-        AppState.invoices = AppState.invoices.filter(
-            item => item.id !== invoiceId
-        );
-
-        saveApplicationData();
-        updateDashboard();
-        renderInvoiceRows();
-    }
-});
-
+  tbody.addEventListener("click", event => {
+    const button = event.target.closest("[data-view-invoice]");
+    if (button) printInvoice(button.dataset.viewInvoice);
+  });
 }
 
 
@@ -1354,6 +1312,233 @@ function renderBusinessSettings(container) {
     };
     saveApplicationData();
     alert("Business, logo and payment details saved in this browser.");
+  });
+}
+
+/* HELP & SUPPORT CENTRE */
+
+function renderHelpSupportPage(container) {
+  const helpTopics = [
+    {
+      category: "Getting started",
+      icon: "🚀",
+      title: "How do I get started?",
+      answer: "Start by opening Business Settings and entering your business name, address, state and contact details. Add your logo and payment details if you want them printed on invoices. Then add customers and create your first invoice."
+    },
+    {
+      category: "Getting started",
+      icon: "🏢",
+      title: "Where do I add my business details?",
+      answer: "Open Business Settings from the sidebar. Fill in the business information and choose Save Business Details. Your saved business details are used on invoices. Logo, bank details, UPI ID and an optional UPI QR image can also be added there."
+    },
+    {
+      category: "Invoices",
+      icon: "🧾",
+      title: "How do I create an invoice?",
+      answer: "Choose Create Invoice in the sidebar or use the dashboard shortcut. Enter the invoice and customer details, add one or more line items, check the tax calculation and totals, then save the invoice."
+    },
+    {
+      category: "Invoices",
+      icon: "🖨️",
+      title: "How do I print an invoice or save it as a PDF?",
+      answer: "Open Invoices, find the invoice and choose its View/Print action. In the browser print window, select your printer or choose Save as PDF. Check the print preview before saving."
+    },
+    {
+      category: "Invoices",
+      icon: "🔢",
+      title: "How are invoice numbers generated?",
+      answer: "The app generates the next invoice number when you create an invoice. Review the number before saving and keep your own business records in sequence."
+    },
+    {
+      category: "GST & tax",
+      icon: "🧮",
+      title: "How is GST calculated on an invoice?",
+      answer: "The invoice form calculates tax from the line items and selected GST rate. When the seller and buyer states match, the tax is split into CGST and SGST. When the states differ, IGST is applied. Always verify the place of supply, tax rate and invoice details for your transaction before issuing the invoice."
+    },
+    {
+      category: "GST & tax",
+      icon: "📋",
+      title: "Why do I see CGST and SGST or IGST?",
+      answer: "For an intra-state supply, GST is generally shown as CGST plus SGST. For an inter-state supply, GST is generally shown as IGST. The app uses the seller and buyer state values entered in the invoice. Confirm that those state details are correct."
+    },
+    {
+      category: "Customers",
+      icon: "👥",
+      title: "How do I add or edit a customer?",
+      answer: "Open Customers and choose Add Customer. Enter the customer's details and save. To change an existing record, use Edit in that customer's row. Deleting a customer does not delete invoices already created for that customer."
+    },
+    {
+      category: "Payments",
+      icon: "💳",
+      title: "How do I record a payment against an invoice?",
+      answer: "Open Payments and use the payment form to select the invoice and enter the payment details. Save the transaction and check the invoice's paid amount and remaining balance. Keep the transaction reference from your bank or payment provider for your records."
+    },
+    {
+      category: "Payments",
+      icon: "🧾",
+      title: "Can I print a payment receipt?",
+      answer: "Where a payment has been recorded, use its receipt action in the Payments page to open the printable receipt. You can print it or save it as a PDF from your browser."
+    },
+    {
+      category: "Expenses & reports",
+      icon: "💼",
+      title: "How do I record a business expense?",
+      answer: "Open Expenses, enter the expense date, category, amount and any available description or reference, then save it. Keep the original bills and supporting documents separately."
+    },
+    {
+      category: "Expenses & reports",
+      icon: "📊",
+      title: "What does the Reports page show?",
+      answer: "Reports summarise invoices, payments received, outstanding invoice balances, recorded expenses and net cash flow for the selected date range. Monthly summaries use invoice dates for sales and transaction dates for payments and expenses."
+    },
+    {
+      category: "Data & privacy",
+      icon: "🔒",
+      title: "Where is my business data stored?",
+      answer: "Open Invoice Studio stores its records in your browser's local storage on the device and browser you use. The app does not require a mandatory account or subscription. Data stored in one browser does not automatically appear on another device or browser."
+    },
+    {
+      category: "Data & privacy",
+      icon: "⚠️",
+      title: "Will my data remain if I clear browser data or change devices?",
+      answer: "Not necessarily. Clearing site data, using a different browser profile, uninstalling or resetting the browser, or losing the device can remove locally stored records. Do not clear browser data unless you understand the consequences. Keep separate copies of important invoices, receipts and business records."
+    },
+    {
+      category: "Data & privacy",
+      icon: "📷",
+      title: "Why is my uploaded logo or UPI QR not appearing?",
+      answer: "Use PNG, JPG or WebP images and keep each uploaded image within the 300 KB limit. After choosing an image, check its preview and save Business Details. Use only your own correct business payment QR; a sample QR should never be used to collect customer payments."
+    },
+    {
+      category: "Troubleshooting",
+      icon: "🔄",
+      title: "I saved something but cannot see the change. What should I do?",
+      answer: "First check that the save action completed and that you are using the same browser profile and device. Refresh the page once. If the problem continues, avoid clearing site data because that may erase locally stored business records."
+    },
+    {
+      category: "Troubleshooting",
+      icon: "🧮",
+      title: "Why does my invoice total look incorrect?",
+      answer: "Review each item's quantity, rate, discount if applicable, GST rate, and the seller and buyer state values. Check that the customer and business details are correct before saving or issuing the invoice. The app is a calculation aid; you remain responsible for checking tax treatment."
+    }
+  ];
+
+  const categories = ["All topics", ...new Set(helpTopics.map(topic => topic.category))];
+
+  container.innerHTML = `
+    <section class="help-hero">
+      <div class="help-hero-copy">
+        <span class="help-eyebrow">OPEN INVOICE STUDIO SUPPORT CENTRE</span>
+        <h2>How can we help your business?</h2>
+        <p>Find quick answers and practical guidance for managing your invoices, customers and business records.</p>
+        <label class="help-search-wrap" for="helpSearchInput">
+          <span aria-hidden="true">⌕</span>
+          <input id="helpSearchInput" type="search" placeholder="Search help articles, e.g. GST, invoice, payment..." autocomplete="off">
+        </label>
+      </div>
+      <div class="help-hero-art" aria-hidden="true"><span>?</span><i>✦</i><b>✓</b></div>
+    </section>
+
+    <section class="help-quick-grid" aria-label="Popular help topics">
+      <button type="button" class="help-quick-card" data-help-category="Invoices"><span>🧾</span><strong>Invoices</strong><small>Create, print and manage invoices</small></button>
+      <button type="button" class="help-quick-card" data-help-category="Payments"><span>💳</span><strong>Payments</strong><small>Record payments and receipts</small></button>
+      <button type="button" class="help-quick-card" data-help-category="GST & tax"><span>🧮</span><strong>GST &amp; Tax</strong><small>Understand tax calculations</small></button>
+      <button type="button" class="help-quick-card" data-help-category="Data & privacy"><span>🔒</span><strong>Data &amp; Privacy</strong><small>Understand local data storage</small></button>
+    </section>
+
+    <section class="help-articles-section">
+      <div class="help-section-heading">
+        <div><h3>Browse help articles</h3><p>Choose a topic or search for an answer.</p></div>
+        <span class="help-article-count" id="helpArticleCount">${helpTopics.length} articles</span>
+      </div>
+      <div class="help-category-list" id="helpCategoryList">
+        ${categories.map((category, index) => `<button type="button" class="help-category-chip${index === 0 ? " active" : ""}" data-help-filter="${escapeHTML(category)}">${escapeHTML(category)}</button>`).join("")}
+      </div>
+      <div class="help-article-list" id="helpArticleList" aria-live="polite">
+        ${helpTopics.map((topic, index) => `
+          <details class="help-article" data-help-topic="${escapeHTML(topic.category)}" data-help-search="${escapeHTML((topic.title + " " + topic.answer + " " + topic.category).toLowerCase())}">
+            <summary><span class="help-article-icon">${topic.icon}</span><span class="help-article-title">${escapeHTML(topic.title)}</span><span class="help-article-chevron" aria-hidden="true">⌄</span></summary>
+            <div class="help-article-answer"><p>${escapeHTML(topic.answer)}</p></div>
+          </details>`).join("")}
+      </div>
+      <div class="help-no-results" id="helpNoResults" hidden><strong>No matching articles found</strong><p>Try another search term or select a different topic.</p></div>
+    </section>
+
+    <section class="help-notice">
+      <span class="help-notice-icon">ⓘ</span>
+      <div><strong>Important: Keep your business records safe</strong><p>Your information is stored in this browser. Export or separately retain important business documents and never rely on a single browser profile as your only record.</p></div>
+    </section>
+
+    <section class="help-feedback-panel">
+      <div class="help-feedback-icon">✉</div>
+      <div class="help-feedback-copy"><h3>Still need help?</h3><p>Send us a clear description of the issue or feature you would like to see. Include the page name and the steps that led to the problem. Do not include passwords, bank credentials or sensitive customer information.</p></div>
+      <button type="button" class="help-feedback-button" id="copyHelpFeedback">Copy feedback template</button>
+    </section>
+  `;
+
+  const searchInput = document.getElementById("helpSearchInput");
+  const articleList = document.getElementById("helpArticleList");
+  const noResults = document.getElementById("helpNoResults");
+  const count = document.getElementById("helpArticleCount");
+  let activeCategory = "All topics";
+
+  function filterHelpArticles() {
+    const query = searchInput.value.trim().toLowerCase();
+    let visibleCount = 0;
+    articleList.querySelectorAll(".help-article").forEach(article => {
+      const matchesCategory = activeCategory === "All topics" || article.dataset.helpTopic === activeCategory;
+      const matchesSearch = !query || article.dataset.helpSearch.includes(query);
+      const visible = matchesCategory && matchesSearch;
+      article.hidden = !visible;
+      if (visible) visibleCount++;
+    });
+    count.textContent = `${visibleCount} article${visibleCount === 1 ? "" : "s"}`;
+    noResults.hidden = visibleCount !== 0;
+  }
+
+  searchInput.addEventListener("input", filterHelpArticles);
+
+  document.getElementById("helpCategoryList").addEventListener("click", event => {
+    const button = event.target.closest("button[data-help-filter]");
+    if (!button) return;
+    activeCategory = button.dataset.helpFilter;
+    document.querySelectorAll(".help-category-chip").forEach(chip => {
+      chip.classList.toggle("active", chip === button);
+    });
+    filterHelpArticles();
+  });
+
+  container.querySelectorAll("button[data-help-category]").forEach(button => {
+    button.addEventListener("click", () => {
+      activeCategory = button.dataset.helpCategory;
+      document.querySelectorAll(".help-category-chip").forEach(chip => {
+        chip.classList.toggle("active", chip.dataset.helpFilter === activeCategory);
+      });
+      searchInput.value = "";
+      filterHelpArticles();
+      document.querySelector(".help-articles-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+
+  document.getElementById("copyHelpFeedback").addEventListener("click", async event => {
+    const feedback = "Open Invoice Studio - Feedback / Bug Report\n\nPage or feature:\n\nWhat I was trying to do:\n\nSteps to reproduce the issue:\n1. \n2. \n3. \n\nWhat happened:\n\nWhat I expected:\n\nBrowser and device (optional):\n";
+    const button = event.currentTarget;
+    try {
+      await navigator.clipboard.writeText(feedback);
+      button.textContent = "Template copied!";
+    } catch (error) {
+      const temporary = document.createElement("textarea");
+      temporary.value = feedback;
+      temporary.setAttribute("readonly", "");
+      temporary.style.position = "absolute";
+      temporary.style.left = "-9999px";
+      container.appendChild(temporary);
+      temporary.select();
+      const copied = document.execCommand("copy");
+      temporary.remove();
+      button.textContent = copied ? "Template copied!" : "Copy unavailable";
+    }
+    window.setTimeout(() => { button.textContent = "Copy feedback template"; }, 2200);
   });
 }
 
