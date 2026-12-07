@@ -490,15 +490,47 @@ function saveInvoiceFromForm(event) {
 }
 
 function renderInvoicesPage(container) {
-  container.innerHTML = `
+  
+container.innerHTML = `
     <div class="section-heading section-heading-row">
-      <div><h2>Invoices</h2><p>View and manage your saved invoices.</p></div>
-      <button type="button" class="primary-button" id="newInvoiceFromList">+ Create Invoice</button>
+        <div>
+            <h2>Invoices</h2>
+            <p>View and manage your saved invoices.</p>
+        </div>
+        <button type="button" class="primary-button" id="newInvoiceFromList">+ Create Invoice</button>
     </div>
-    <div class="table-container"><table>
-      <thead><tr><th>Invoice Number</th><th>Customer</th><th>Date</th><th>Amount</th><th>Payment</th><th>Actions</th></tr></thead>
-      <tbody id="invoiceListBody"></tbody>
-    </table></div>`;
+
+    <div class="invoice-toolbar">
+        <input
+            type="search"
+            id="invoiceSearch"
+            placeholder="Search by invoice number or customer..."
+            aria-label="Search invoices"
+        >
+        <select id="invoiceStatusFilter" aria-label="Filter invoices by payment status">
+            <option value="All">All Statuses</option>
+            <option value="Paid">Paid</option>
+            <option value="Unpaid">Unpaid</option>
+            <option value="Partially Paid">Partially Paid</option>
+        </select>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Invoice Number</th>
+                    <th>Customer</th>
+                    <th>Date</th>
+                    <th>Amount</th>
+                    <th>Payment</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="invoiceListBody"></tbody>
+        </table>
+    </div>`;
+
 
   document.getElementById("newInvoiceFromList").addEventListener("click", () => showPage("Create Invoice"));
   const tbody = document.getElementById("invoiceListBody");
