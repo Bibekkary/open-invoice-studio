@@ -568,7 +568,11 @@ const renderInvoiceRows = () => {
                 <td>${escapeHTML(invoice.date)}</td>
                 <td>${CurrencyManager.format(invoice.total)}</td>
                 <td><span class="invoice-status-badge ${status === "Paid" ? "status-paid" : status === "Partially Paid" ? "status-partial" : "status-unpaid"}">${status}</span></td>
-                <td><button type="button" data-view-invoice="${escapeHTML(invoice.id)}">View / Print</button></td>
+                <td class="invoice-actions">
+  <button type="button" data-view-invoice="${escapeHTML(invoice.id)}">View / Print</button>
+  <button type="button" data-edit-invoice="${escapeHTML(invoice.id)}">Edit</button>
+  <button type="button" data-delete-invoice="${escapeHTML(invoice.id)}">Delete</button>
+</td>
             </tr>`;
         }).join("");
     }
