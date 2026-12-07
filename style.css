@@ -2799,6 +2799,66 @@ table:has(#recentInvoices) th {
   margin-bottom: 0;
 }
 
+
+/* ==========================================
+   CREATE INVOICE — PROFESSIONAL LOWER LAYOUT
+   ========================================== */
+
+#invoiceForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 420px);
+  align-items: start;
+  gap: 20px;
+}
+
+/* Invoice details and items use the full width */
+#invoiceForm > .invoice-form-grid,
+#invoiceForm > .content-section:nth-child(2),
+#invoiceForm > .invoice-actions {
+  grid-column: 1 / -1;
+}
+
+/* Totals summary on the right */
+#invoiceForm > .invoice-totals {
+  grid-column: 2;
+  grid-row: 3;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+/* Notes on the left, aligned with totals */
+#invoiceForm > .content-section:nth-child(4) {
+  grid-column: 1;
+  grid-row: 3;
+  align-self: stretch;
+  margin: 0;
+}
+
+/* Consistent card appearance */
+#invoiceForm > .content-section:nth-child(4),
+#invoiceForm > .invoice-totals {
+  padding: 20px;
+  border: 1px solid var(--border, #e6eaf0);
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: var(--shadow, 0 3px 12px rgba(20, 35, 50, 0.04));
+}
+
+/* Mobile layout */
+@media (max-width: 760px) {
+  #invoiceForm {
+    grid-template-columns: 1fr;
+  }
+
+  #invoiceForm > .invoice-totals,
+  #invoiceForm > .content-section:nth-child(4) {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
 #invoiceForm .invoice-actions {
   padding-top: 0;
 }
