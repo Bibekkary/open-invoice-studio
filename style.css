@@ -2211,3 +2211,94 @@ textarea:focus-visible {
   white-space: nowrap;
   line-height: 1.2;
 }
+
+
+/* Dashboard — Financial Summary Cards Polish */
+
+.stats-grid .stat-card {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 22px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease,
+              border-color 0.2s ease;
+}
+
+.stats-grid .stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 7px 22px rgba(25, 40, 55, 0.08);
+}
+
+/* Individual card accents */
+.stats-grid .stat-card:nth-child(1) {
+  --stat-accent: #167653;
+  --stat-tint: #e8f5ef;
+}
+
+.stats-grid .stat-card:nth-child(2) {
+  --stat-accent: #2875bd;
+  --stat-tint: #eaf3fc;
+}
+
+.stats-grid .stat-card:nth-child(3) {
+  --stat-accent: #c17a20;
+  --stat-tint: #fff4e5;
+}
+
+.stats-grid .stat-card:nth-child(4) {
+  --stat-accent: #7956b3;
+  --stat-tint: #f2edfa;
+}
+
+/* Small icon badge beside each heading */
+.stats-grid .stat-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.stats-grid .stat-heading::before {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--stat-tint);
+  color: var(--stat-accent);
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.stats-grid .stat-card:nth-child(1) .stat-heading::before {
+  content: "↗";
+}
+
+.stats-grid .stat-card:nth-child(2) .stat-heading::before {
+  content: "₹";
+}
+
+.stats-grid .stat-card:nth-child(3) .stat-heading::before {
+  content: "◷";
+}
+
+.stats-grid .stat-card:nth-child(4) .stat-heading::before {
+  content: "♙";
+}
+
+.stats-grid .stat-value {
+  margin-top: 15px;
+  font-size: 26px;
+  line-height: 1.3;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.stats-grid .stat-description {
+  margin-top: 8px;
+  font-size: 11px;
+}
