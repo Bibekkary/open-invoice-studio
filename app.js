@@ -511,7 +511,8 @@ function renderInvoicesPage(container) {
       const status = due <= 0 ? "Paid" : Number(invoice.paid) > 0 ? "Partially Paid" : "Unpaid";
       return `<tr><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.customerName)}</td>
         <td>${escapeHTML(invoice.date)}</td><td>${CurrencyManager.format(invoice.total)}</td>
-        <td>${status}</td><td><button type="button" data-view-invoice="${escapeHTML(invoice.id)}">View / Print</button></td></tr>`;
+        <td><span class="invoice-status-badge ${status === "Paid" ? "status-paid" : status === "Partially Paid" ? "status-partial" : "status-unpaid"}">${status}</span></td><td><button type="button" data-view-invoice="${escapeHTML(invoice.id)}">View / Print</button></td></tr>`;
+       
     }).join("");
   }
 
@@ -520,7 +521,6 @@ function renderInvoicesPage(container) {
     if (button) printInvoice(button.dataset.viewInvoice);
   });
 }
-
 
 
 /* EXPENSE MANAGEMENT */
