@@ -585,10 +585,38 @@ document.getElementById("invoiceStatusFilter").addEventListener("change", render
 renderInvoiceRows();
 
 
-  tbody.addEventListener("click", event => {
-    const button = event.target.closest("[data-view-invoice]");
-    if (button) printInvoice(button.dataset.viewInvoice);
-  });
+tbody.addEventListener("click", event => {
+    const viewButton = event.target.closest("[data-view-invoice]");
+
+    if (viewButton) {
+        printInvoice(viewButton.dataset.viewInvoice);
+        return;
+    }
+
+    const deleteButton = event.target.closest("[data-delete-invoice]");
+
+    if (deleteButton) {
+        const invoiceId = deleteButton.dataset.deleteInvoice;
+        const invoice = AppState.invoices.find(item => item.id === invoiceId);
+
+        if (!invoice) return;
+
+        const confirmed = confirm(
+            `Are you sure you want to delete invoice ${invoice.number}? This cannot be undone.`
+        );
+
+        if (!confirmed) return;
+
+        AppState.invoices = AppState.invoices.filter(
+            item => item.id !== invoiceId
+        );
+
+        saveApplicationData();
+        updateDashboard();
+        renderInvoiceRows();
+    }
+});
+
 }
 
 
