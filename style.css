@@ -2187,3 +2187,18 @@ textarea:focus-visible {
   align-self: center;
   flex: 0 0 auto;
 }
+
+/* Reports — matching primary action buttons */
+.reports-actions #printReportsBtn {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.reports-actions #printReportsBtn:hover {
+  background: var(--primary-dark);
+  border-color: var(--primary-dark);
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(16, 91, 64, .14);
+}
