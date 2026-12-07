@@ -1675,20 +1675,43 @@ function renderHelpSupportPage(container) {
   let activeCategory = "All topics";
 
   function filterHelpArticles() {
-    const query = searchInput.value.trim().toLowerCase();
+    const query = searchInput.value
+      .trim()
+      .toLocaleLowerCase()
+      .replace(/\\s+/g, " ");
+
     let visibleCount = 0;
+
     articleList.querySelectorAll(".help-article").forEach(article => {
-      const matchesCategory = activeCategory === "All topics" || article.dataset.helpTopic === activeCategory;
-      const matchesSearch = !query || article.dataset.helpSearch.includes(query);
+      const articleText = (
+        article.dataset.helpSearch ||
+        article.textContent ||
+        ""
+      ).toLocaleLowerCase().replace(/\\s+/g, " ");
+
+      const matchesCategory =
+        activeCategory === "All topics" ||
+        article.dataset.helpTopic === activeCategory;
+
+      const matchesSearch = !query || articleText.includes(query);
       const visible = matchesCategory && matchesSearch;
+
       article.hidden = !visible;
       if (visible) visibleCount++;
     });
+
     count.textContent = `${visibleCount} article${visibleCount === 1 ? "" : "s"}`;
     noResults.hidden = visibleCount !== 0;
   }
 
-  searchInput.addEventListener("input", filterHelpArticles);
+  searchInput.addEventListener("input", () => {
+    // Searching should include every topic, even if a topic filter was selected earlier.
+    activeCategory = "All topics";
+    document.querySelectorAll(".help-category-chip").forEach(chip => {
+      chip.classList.toggle("active", chip.dataset.helpFilter === activeCategory);
+    });
+    filterHelpArticles();
+  });
 
   document.getElementById("helpCategoryList").addEventListener("click", event => {
     const button = event.target.closest("button[data-help-filter]");
