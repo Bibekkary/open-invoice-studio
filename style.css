@@ -2859,97 +2859,103 @@ table:has(#recentInvoices) th {
   }
 }
 
-
 /* =========================================
-   INVOICES PAGE - UI POLISH
+   INVOICES PAGE - CORRECTED UI POLISH
 ========================================= */
 
-/* Invoice table container */
-#invoices table {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
+#pageView .table-container {
+    border: 1px solid #e7edf0;
+    border-radius: 12px;
+    overflow-x: auto;
+    background: #ffffff;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.035);
 }
 
-/* Table header */
-#invoices table thead th {
+#pageView .table-container table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 650px;
+}
+
+#pageView .table-container thead {
     background: #f8fafc;
-    color: #64748b;
-    font-size: 12px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    padding: 17px 20px;
+}
+
+#pageView .table-container th {
+    padding: 16px 19px;
+    color: #718096;
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: 0.5px;
     border-bottom: 1px solid #e8edf2;
 }
 
-/* Table cells */
-#invoices table tbody td {
-    padding: 18px 20px;
+#pageView .table-container tbody td {
+    padding: 18px 19px;
+    color: #475569;
     font-size: 13px;
-    color: #334155;
-    border-bottom: 1px solid #edf0f3;
+    border-bottom: 1px solid #edf1f4;
     vertical-align: middle;
 }
 
-/* Row hover */
-#invoices table tbody tr {
-    transition: background 0.2s ease;
+#pageView .table-container tbody tr {
+    transition: background 0.18s ease;
 }
 
-#invoices table tbody tr:hover {
-    background: #f8fbfa;
+#pageView .table-container tbody tr:hover {
+    background: #f7fbf9;
 }
 
-/* Remove last row border */
-#invoices table tbody tr:last-child td {
+#pageView .table-container tbody tr:last-child td {
     border-bottom: none;
 }
 
 /* Invoice number */
-#invoices table tbody td:first-child {
-    font-weight: 600;
+#pageView #invoiceListBody td:first-child {
     color: #1e293b;
+    font-weight: 650;
 }
 
-/* Amount column */
-#invoices table tbody td:nth-child(4) {
-    font-weight: 600;
+/* Invoice amount */
+#pageView #invoiceListBody td:nth-child(4) {
     color: #0f172a;
+    font-weight: 650;
 }
 
-/* View / Print buttons */
-#invoices table button {
+/* View / Print button */
+#pageView #invoiceListBody button {
+    padding: 8px 14px;
+    color: #087653;
     background: #ecfdf5;
-    color: #047857;
-    border: 1px solid #bbf7d0;
+    border: 1px solid #b9e8d1;
     border-radius: 7px;
-    padding: 8px 13px;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 650;
     cursor: pointer;
     transition: all 0.2s ease;
 }
 
-#invoices table button:hover {
-    background: #047857;
+#pageView #invoiceListBody button:hover {
     color: #ffffff;
-    border-color: #047857;
+    background: #087653;
+    border-color: #087653;
     transform: translateY(-1px);
 }
 
 /* Create Invoice button */
-#invoices #createInvoiceBtn,
-#invoices .create-invoice-btn {
+#pageView #newInvoiceFromList {
+    padding: 12px 20px;
+    border-radius: 9px;
     transition: all 0.2s ease;
 }
 
-#invoices #createInvoiceBtn:hover,
-#invoices .create-invoice-btn:hover {
-    background: #116b50;
+#pageView #newInvoiceFromList:hover {
+    background: #105b40;
     transform: translateY(-2px);
-    box-shadow: 0 6px 15px rgba(15, 118, 90, 0.18);
+    box-shadow: 0 5px 12px rgba(15, 118, 90, 0.16);
 }
+
+
 
 #invoiceForm .invoice-actions {
   padding-top: 0;
