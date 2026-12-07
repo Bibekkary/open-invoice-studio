@@ -20,6 +20,7 @@ const AppState = {
   expenses: [],
   business: { name: "", gstin: "", phone: "", email: "", address: "", state: "", logo: "", bankAccountName: "", bankName: "", accountNumber: "", ifsc: "", upiId: "" },
   editingCustomerId: null
+   editingInvoiceId: null
 };
 
 const StorageManager = {
