@@ -367,8 +367,9 @@ function renderInvoiceForm(container) {
   document.getElementById("sellerState").addEventListener("change", updateInvoiceTotals);
   document.getElementById("buyerState").addEventListener("change", updateInvoiceTotals);
   document.getElementById("invoiceForm").addEventListener("submit", saveInvoiceFromForm);
-  document.getElementById("cancelInvoiceBtn").addEventListener("click", () => showPage("Invoices"));
-  updateInvoiceTotals();
+  document.getElementById("cancelInvoiceBtn").addEventListener("click", (event) => {
+    event.preventDefault();
+});  updateInvoiceTotals();
 }
 
 function addInvoiceItemRow() {
