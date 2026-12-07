@@ -593,6 +593,19 @@ tbody.addEventListener("click", event => {
         return;
     }
 
+   const editButton = event.target.closest("[data-edit-invoice]");
+
+if (editButton) {
+    const invoiceId = editButton.dataset.editInvoice;
+    const invoice = AppState.invoices.find(item => item.id === invoiceId);
+
+    if (!invoice) return;
+
+    AppState.editingInvoiceId = invoiceId;
+    showPage("Create Invoice");
+    return;
+}
+ 
     const deleteButton = event.target.closest("[data-delete-invoice]");
 
     if (deleteButton) {
