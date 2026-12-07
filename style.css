@@ -2783,3 +2783,22 @@ table:has(#recentInvoices) th {
     flex: 1;
   }
 }
+
+/* Create Invoice — spacing refinement */
+#invoiceForm {
+  gap: 14px;
+}
+
+#invoiceForm .invoice-totals {
+  margin-top: 0;
+  padding: 16px 20px;
+  max-width: 460px;
+}
+
+#invoiceForm .content-section {
+  margin-bottom: 0;
+}
+
+#invoiceForm .invoice-actions {
+  padding-top: 0;
+}
