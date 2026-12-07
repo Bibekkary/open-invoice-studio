@@ -2202,3 +2202,12 @@ textarea:focus-visible {
   transform: translateY(-1px);
   box-shadow: 0 4px 10px rgba(16, 91, 64, .14);
 }
+
+/* Dashboard invoice status badges */
+.payment-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  line-height: 1.2;
+}
