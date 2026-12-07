@@ -1320,108 +1320,300 @@ function renderBusinessSettings(container) {
 function renderHelpSupportPage(container) {
   const helpTopics = [
     {
-      category: "Getting started",
-      icon: "🚀",
-      title: "How do I get started?",
-      answer: "Start by opening Business Settings and entering your business name, address, state and contact details. Add your logo and payment details if you want them printed on invoices. Then add customers and create your first invoice."
+        "category": "Getting started",
+        "icon": "🚀",
+        "title": "What should I set up first?",
+        "answer": "Open Business Settings and enter your business name and state. Add contact details and any branding or payment details you want to show on invoices. Next, add your customers, then create an invoice. Check the saved invoice and its print preview before using it for a real transaction."
     },
     {
-      category: "Getting started",
-      icon: "🏢",
-      title: "Where do I add my business details?",
-      answer: "Open Business Settings from the sidebar. Fill in the business information and choose Save Business Details. Your saved business details are used on invoices. Logo, bank details, UPI ID and an optional UPI QR image can also be added there."
+        "category": "Getting started",
+        "icon": "🏢",
+        "title": "Where do I enter my business information?",
+        "answer": "Open Business Settings from the sidebar. Enter your business or legal name and select your business state. You can also add your GSTIN, phone number, email address and business address. Select Save Business Details when you are finished."
     },
     {
-      category: "Invoices",
-      icon: "🧾",
-      title: "How do I create an invoice?",
-      answer: "Choose Create Invoice in the sidebar or use the dashboard shortcut. Enter the invoice and customer details, add one or more line items, check the tax calculation and totals, then save the invoice."
+        "category": "Getting started",
+        "icon": "🧭",
+        "title": "What is the recommended workflow?",
+        "answer": "A simple workflow is: set up your business details, add customers, create and save invoices, record payments as they arrive, record business expenses, and review Reports. Keep your original bills and other supporting documents separately."
     },
     {
-      category: "Invoices",
-      icon: "🖨️",
-      title: "How do I print an invoice or save it as a PDF?",
-      answer: "Open Invoices, find the invoice and choose its View/Print action. In the browser print window, select your printer or choose Save as PDF. Check the print preview before saving."
+        "category": "Getting started",
+        "icon": "💾",
+        "title": "Does the app need an account or subscription?",
+        "answer": "Open Invoice Studio is designed to work in your browser without a mandatory account or subscription. Your records are saved locally in the browser on the device you use."
     },
     {
-      category: "Invoices",
-      icon: "🔢",
-      title: "How are invoice numbers generated?",
-      answer: "The app generates the next invoice number when you create an invoice. Review the number before saving and keep your own business records in sequence."
+        "category": "Invoices",
+        "icon": "🧾",
+        "title": "How do I create an invoice?",
+        "answer": "Choose Create Invoice in the sidebar. Enter the invoice number and dates, select a saved customer, choose your business state and the customer's state, add the items or services, review the GST calculation and total, then select Save Invoice."
     },
     {
-      category: "GST & tax",
-      icon: "🧮",
-      title: "How is GST calculated on an invoice?",
-      answer: "The invoice form calculates tax from the line items and selected GST rate. When the seller and buyer states match, the tax is split into CGST and SGST. When the states differ, IGST is applied. Always verify the place of supply, tax rate and invoice details for your transaction before issuing the invoice."
+        "category": "Invoices",
+        "icon": "👥",
+        "title": "Why must I add a customer before creating an invoice?",
+        "answer": "The invoice form uses your saved customer list. If you have not added a customer yet, open Customers, add and save the customer, then return to Create Invoice and select them."
     },
     {
-      category: "GST & tax",
-      icon: "📋",
-      title: "Why do I see CGST and SGST or IGST?",
-      answer: "For an intra-state supply, GST is generally shown as CGST plus SGST. For an inter-state supply, GST is generally shown as IGST. The app uses the seller and buyer state values entered in the invoice. Confirm that those state details are correct."
+        "category": "Invoices",
+        "icon": "➕",
+        "title": "How do I add more than one item to an invoice?",
+        "answer": "In the Items / Services table, select + Add Item for each additional line. Enter a description, optional HSN/SAC, quantity, rate and GST rate for each line. Use the remove control on a line if you need to remove it. Review the totals before saving."
     },
     {
-      category: "Customers",
-      icon: "👥",
-      title: "How do I add or edit a customer?",
-      answer: "Open Customers and choose Add Customer. Enter the customer's details and save. To change an existing record, use Edit in that customer's row. Deleting a customer does not delete invoices already created for that customer."
+        "category": "Invoices",
+        "icon": "🔢",
+        "title": "Can I change the invoice number?",
+        "answer": "The form fills an invoice number automatically, but the number field can be reviewed and edited before saving. Each saved invoice number must be unique; the app will reject a number that already exists."
     },
     {
-      category: "Payments",
-      icon: "💳",
-      title: "How do I record a payment against an invoice?",
-      answer: "Open Payments and use the payment form to select the invoice and enter the payment details. Save the transaction and check the invoice's paid amount and remaining balance. Keep the transaction reference from your bank or payment provider for your records."
+        "category": "Invoices",
+        "icon": "📅",
+        "title": "What are the invoice date and due date for?",
+        "answer": "Invoice Date records the date of the invoice. Due Date is an optional date field for your payment terms. Enter the dates carefully because invoice dates are used in the Reports date filter."
     },
     {
-      category: "Payments",
-      icon: "🧾",
-      title: "Can I print a payment receipt?",
-      answer: "Where a payment has been recorded, use its receipt action in the Payments page to open the printable receipt. You can print it or save it as a PDF from your browser."
+        "category": "Invoices",
+        "icon": "🔎",
+        "title": "How do I find an existing invoice?",
+        "answer": "Open Invoices. Use the search box to search by invoice number or customer name. Use the status filter to show all invoices, paid invoices, unpaid invoices or partially paid invoices."
     },
     {
-      category: "Expenses & reports",
-      icon: "💼",
-      title: "How do I record a business expense?",
-      answer: "Open Expenses, enter the expense date, category, amount and any available description or reference, then save it. Keep the original bills and supporting documents separately."
+        "category": "Invoices",
+        "icon": "🖨️",
+        "title": "How do I print an invoice or save it as a PDF?",
+        "answer": "Open Invoices and choose View / Print for the required invoice. In the browser print window, choose your printer or Save as PDF. Review the preview, page layout and business/customer details before printing or sharing."
     },
     {
-      category: "Expenses & reports",
-      icon: "📊",
-      title: "What does the Reports page show?",
-      answer: "Reports summarise invoices, payments received, outstanding invoice balances, recorded expenses and net cash flow for the selected date range. Monthly summaries use invoice dates for sales and transaction dates for payments and expenses."
+        "category": "Invoices",
+        "icon": "✏️",
+        "title": "Can I edit or delete an invoice?",
+        "answer": "The invoice list displays Edit and Delete controls, but their complete behaviour is not currently available in this version. Before relying on either control, verify it in your copy of the app. Keep a separate record of issued invoices."
     },
     {
-      category: "Data & privacy",
-      icon: "🔒",
-      title: "Where is my business data stored?",
-      answer: "Open Invoice Studio stores its records in your browser's local storage on the device and browser you use. The app does not require a mandatory account or subscription. Data stored in one browser does not automatically appear on another device or browser."
+        "category": "GST & tax",
+        "icon": "🧮",
+        "title": "Which GST rates can I select on an invoice?",
+        "answer": "The current invoice form offers 0%, 5%, 12%, 18% and 28% for each item. Select the rate that applies to the specific goods or services after checking the correct tax classification."
     },
     {
-      category: "Data & privacy",
-      icon: "⚠️",
-      title: "Will my data remain if I clear browser data or change devices?",
-      answer: "Not necessarily. Clearing site data, using a different browser profile, uninstalling or resetting the browser, or losing the device can remove locally stored records. Do not clear browser data unless you understand the consequences. Keep separate copies of important invoices, receipts and business records."
+        "category": "GST & tax",
+        "icon": "🏷️",
+        "title": "What is HSN/SAC?",
+        "answer": "HSN/SAC is the classification code field shown for each invoice line. You can enter the applicable code for the item or service. The field is optional in the current form; confirm the correct code and any legal requirements before issuing an invoice."
     },
     {
-      category: "Data & privacy",
-      icon: "📷",
-      title: "Why is my uploaded logo or UPI QR not appearing?",
-      answer: "Use PNG, JPG or WebP images and keep each uploaded image within the 300 KB limit. After choosing an image, check its preview and save Business Details. Use only your own correct business payment QR; a sample QR should never be used to collect customer payments."
+        "category": "GST & tax",
+        "icon": "➗",
+        "title": "How does the app split GST?",
+        "answer": "The current calculation compares the seller state and buyer state selected on the invoice. If the two selected states match, the calculated tax is displayed as CGST and SGST in equal halves. If they differ, the calculated tax is displayed as IGST."
     },
     {
-      category: "Troubleshooting",
-      icon: "🔄",
-      title: "I saved something but cannot see the change. What should I do?",
-      answer: "First check that the save action completed and that you are using the same browser profile and device. Refresh the page once. If the problem continues, avoid clearing site data because that may erase locally stored business records."
+        "category": "GST & tax",
+        "icon": "⚠️",
+        "title": "Why is the GST type not showing yet?",
+        "answer": "Select both Your Business State and Customer State in the invoice form. The app needs both selections to determine whether to display the tax as CGST plus SGST or as IGST."
     },
     {
-      category: "Troubleshooting",
-      icon: "🧮",
-      title: "Why does my invoice total look incorrect?",
-      answer: "Review each item's quantity, rate, discount if applicable, GST rate, and the seller and buyer state values. Check that the customer and business details are correct before saving or issuing the invoice. The app is a calculation aid; you remain responsible for checking tax treatment."
+        "category": "GST & tax",
+        "icon": "🧾",
+        "title": "Why should I verify the GST before issuing an invoice?",
+        "answer": "The app calculates amounts using the values entered, but it cannot determine every legal tax treatment or place-of-supply rule for your transaction. Check the customer details, state selections, item classification and applicable rate before issuing the invoice."
+    },
+    {
+        "category": "Customers",
+        "icon": "👤",
+        "title": "How do I add a customer?",
+        "answer": "Open Customers and select Add Customer. Enter the customer's details in the form and save. The customer will then be available in the customer list when you create an invoice."
+    },
+    {
+        "category": "Customers",
+        "icon": "✏️",
+        "title": "How do I update a customer's details?",
+        "answer": "Find the customer in Customers and select Edit in that row. Update the required fields and save the form. Check the list afterwards to confirm the changes."
+    },
+    {
+        "category": "Customers",
+        "icon": "🔍",
+        "title": "How do I search for a customer?",
+        "answer": "Use the search field on the Customers page. The current search checks customer name, phone, email and tax ID. Clear the search text to see the full list again."
+    },
+    {
+        "category": "Customers",
+        "icon": "🗑️",
+        "title": "What happens if I delete a customer?",
+        "answer": "The app asks you to confirm before deleting a customer. Deleting the customer record does not delete invoices that were already created for that customer. Keep your customer information accurate before creating new invoices."
+    },
+    {
+        "category": "Customers",
+        "icon": "🧾",
+        "title": "What is the difference between an individual and a business customer?",
+        "answer": "The customer form includes a customer type. Choose the type that accurately describes the customer and enter the available contact and tax details. Review the saved details before selecting the customer on an invoice."
+    },
+    {
+        "category": "Payments",
+        "icon": "💳",
+        "title": "How do I record a payment?",
+        "answer": "Open Payments. Select the invoice, enter the payment date, amount and payment method, and add a transaction reference or notes if useful. Save the payment. The app updates the amount received and the invoice's remaining balance."
+    },
+    {
+        "category": "Payments",
+        "icon": "➗",
+        "title": "Can I record a part payment?",
+        "answer": "Yes. Enter the amount actually received, even if it is less than the invoice balance. The app adds the payment to the invoice and shows the remaining balance. Record each later instalment as a separate payment."
+    },
+    {
+        "category": "Payments",
+        "icon": "⛔",
+        "title": "Why won't the app accept my payment amount?",
+        "answer": "The payment amount must be greater than zero and cannot exceed the invoice's current outstanding balance. Check that you selected the correct invoice and entered the amount received, not the full invoice total if part has already been paid."
+    },
+    {
+        "category": "Payments",
+        "icon": "🧾",
+        "title": "How do I print a payment receipt?",
+        "answer": "Open Payments and find the transaction in Payment History. Select View / Print in its row. From the browser print window, print the receipt or save it as a PDF."
+    },
+    {
+        "category": "Payments",
+        "icon": "🔖",
+        "title": "What is the payment reference field for?",
+        "answer": "Use the reference field to record a transaction ID or other identifier supplied by your bank or payment provider. It is optional, but it can help you match the app's record with your bank statement."
+    },
+    {
+        "category": "Payments",
+        "icon": "📊",
+        "title": "How does an invoice become paid or partially paid?",
+        "answer": "The app compares the total amount recorded as received against the invoice total. A zero balance is shown as Paid, a positive payment with a remaining balance is Partially Paid, and no payment is Unpaid."
+    },
+    {
+        "category": "Expenses & reports",
+        "icon": "💼",
+        "title": "How do I record a business expense?",
+        "answer": "Open Expenses. Enter the date, category, amount and payment method. You can also add the vendor or recipient, a reference ID and a description. Select Save Expense to add it to the expense history."
+    },
+    {
+        "category": "Expenses & reports",
+        "icon": "🗂️",
+        "title": "Which expense categories are available?",
+        "answer": "The current list includes Office Supplies, Rent, Utilities, Travel, Food & Refreshments, Marketing, Salary & Wages, Transport, Repairs & Maintenance, Professional Fees, Taxes & Fees and Other. Choose the closest category for the expense."
+    },
+    {
+        "category": "Expenses & reports",
+        "icon": "🗑️",
+        "title": "Can I delete an expense?",
+        "answer": "Use the Delete action in the expense history. The app asks for confirmation before removing the selected expense. Deletion cannot be undone from the page, so check the record before confirming."
+    },
+    {
+        "category": "Expenses & reports",
+        "icon": "📈",
+        "title": "What information is shown in Reports?",
+        "answer": "Reports include sales invoiced, payments received, outstanding balances on invoices in the selected period, expenses recorded and net cash flow. They also show monthly summaries, expenses by category and invoice payment status."
+    },
+    {
+        "category": "Expenses & reports",
+        "icon": "📅",
+        "title": "How do the Reports date filters work?",
+        "answer": "Choose a From date and To date, then select Apply Filter. Sales are grouped by invoice date, collections by actual payment date and spending by expense date. Select All Dates to clear the date limits. The From date cannot be later than the To date."
+    },
+    {
+        "category": "Expenses & reports",
+        "icon": "⬇️",
+        "title": "How do I export my report?",
+        "answer": "Open Reports and apply the date range you want. Select Export CSV to download a spreadsheet-compatible CSV file containing invoice, payment and expense rows for that filtered period. You can open the file in spreadsheet software."
+    },
+    {
+        "category": "Expenses & reports",
+        "icon": "🖨️",
+        "title": "Can I print a business report?",
+        "answer": "Open Reports, choose the date range and select Apply Filter. Then select Print Report and use your browser's print options to print or save the report as a PDF."
+    },
+    {
+        "category": "Business settings",
+        "icon": "🏷️",
+        "title": "What business details appear on invoices?",
+        "answer": "Business Settings stores the business name, GSTIN, phone, email, state and address. The app uses the saved business details when preparing invoices. Previously saved invoices retain the seller details captured when they were created."
+    },
+    {
+        "category": "Business settings",
+        "icon": "🖼️",
+        "title": "How do I upload my business logo?",
+        "answer": "In Business Settings, use the Business Logo upload control. Choose a PNG, JPG or WebP image smaller than 300 KB. Check the preview, then select Save Business Details. You can remove the logo using Remove logo."
+    },
+    {
+        "category": "Business settings",
+        "icon": "🏦",
+        "title": "How do I add bank details and a UPI ID?",
+        "answer": "Open Business Settings and enter the account holder name, bank name, account number, IFSC and/or UPI ID in Bank & Payment Details. Save Business Details after making changes. Only enter details you intend to show to customers."
+    },
+    {
+        "category": "Business settings",
+        "icon": "📱",
+        "title": "How do I add my UPI QR code?",
+        "answer": "Upload the correct QR image from your bank or UPI app in Business Settings. The accepted formats are PNG, JPG and WebP, with a maximum size of 300 KB. Check the preview and save your business details. The uploaded image is a static QR image; the app does not verify payments."
+    },
+    {
+        "category": "Products & Services",
+        "icon": "📦",
+        "title": "Can I manage a saved product or service catalogue?",
+        "answer": "The Products & Services item is visible in the sidebar, but catalogue management is not implemented in the current version. Invoice line items are entered directly in the invoice form. Do not assume that products entered elsewhere are saved to a catalogue."
+    },
+    {
+        "category": "Quotations",
+        "icon": "📄",
+        "title": "Can I create and send quotations yet?",
+        "answer": "The Quotations item is visible in the sidebar, but quotation creation and management are not implemented in the current version. Use the invoice workflow only for invoices; do not treat it as a quotation feature."
+    },
+    {
+        "category": "Data & privacy",
+        "icon": "🔒",
+        "title": "Where is my business data stored?",
+        "answer": "Open Invoice Studio stores its records in your browser's local storage on the device and browser you use. The app does not require a mandatory account or subscription. Data stored in one browser does not automatically appear on another device or browser."
+    },
+    {
+        "category": "Data & privacy",
+        "icon": "⚠️",
+        "title": "Will my data remain if I clear browser data or change devices?",
+        "answer": "Not necessarily. Clearing site data, using a different browser profile, uninstalling or resetting the browser, or losing the device can remove locally stored records. Do not clear browser data unless you understand the consequences. Keep separate copies of important invoices, receipts and business records."
+    },
+    {
+        "category": "Data & privacy",
+        "icon": "🗂️",
+        "title": "Does the app automatically back up my records online?",
+        "answer": "No cloud backup or cross-device synchronisation is provided by the current local-storage setup. Print or save important invoices and receipts separately, and retain your own business records in a secure location."
+    },
+    {
+        "category": "Data & privacy",
+        "icon": "🖼️",
+        "title": "Why is my uploaded logo or UPI QR not appearing?",
+        "answer": "Use PNG, JPG or WebP images smaller than 300 KB. After selecting an image, check its preview and save Business Details. If it still does not appear, refresh the page and check that you are using the same browser profile where the data was saved."
+    },
+    {
+        "category": "Troubleshooting",
+        "icon": "🔄",
+        "title": "I saved something but cannot see the change. What should I do?",
+        "answer": "Check whether the save action completed and whether you are using the same device and browser profile. Refresh the page once. If the problem continues, avoid clearing site data because that may erase locally stored business records."
+    },
+    {
+        "category": "Troubleshooting",
+        "icon": "🧮",
+        "title": "Why does my invoice total look incorrect?",
+        "answer": "Review each item's description, quantity, rate and GST rate. Check both state selections and confirm that the correct customer is selected. Compare the taxable amount and tax split with your own calculation before saving or issuing the invoice."
+    },
+    {
+        "category": "Troubleshooting",
+        "icon": "🖨️",
+        "title": "Why does the print window not open?",
+        "answer": "Your browser may have blocked the new window. Allow pop-ups for your Open Invoice Studio site, then try View / Print again. You can also check the browser's pop-up notification near the address bar."
+    },
+    {
+        "category": "Troubleshooting",
+        "icon": "🔎",
+        "title": "Why does search show no results?",
+        "answer": "Check the spelling and try a shorter search term. In the invoice list, search checks invoice number and customer name. In Customers, search checks name, phone, email and tax ID. In Help & Support, search checks article titles, answers and topic names."
     }
-  ];
+];
 
   const categories = ["All topics", ...new Set(helpTopics.map(topic => topic.category))];
 
