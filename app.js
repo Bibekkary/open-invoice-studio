@@ -19,7 +19,7 @@ const AppState = {
   products: [],
   expenses: [],
   business: { name: "", gstin: "", phone: "", email: "", address: "", state: "", logo: "", bankAccountName: "", bankName: "", accountNumber: "", ifsc: "", upiId: "" },
-  editingCustomerId: null
+  editingCustomerId: null,
    editingInvoiceId: null
 };
 
