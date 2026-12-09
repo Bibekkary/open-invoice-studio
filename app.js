@@ -633,7 +633,32 @@ const INDIAN_STATES = [
 ];
 
 function nextInvoiceNumber() {
-  return `OIS-${new Date().getFullYear()}-${String(AppState.invoices.length + 1).padStart(4, "0")}`;
+  const year = new Date().getFullYear();
+  const prefix = `OIS-${year}-`;
+  const usedNumbers = new Set(
+    AppState.invoices
+      .map(invoice => String(invoice.number || "").trim().toLowerCase())
+      .filter(Boolean)
+  );
+
+  let highestSequence = 0;
+  const pattern = new RegExp(`^OIS-${year}-(\\d+)$`, "i");
+
+  AppState.invoices.forEach(invoice => {
+    const match = String(invoice.number || "").trim().match(pattern);
+    if (match) highestSequence = Math.max(highestSequence, Number(match[1]) || 0);
+  });
+
+  let sequence = highestSequence + 1;
+  let candidate = `${prefix}${String(sequence).padStart(4, "0")}`;
+
+  // Also guard against duplicates if older records contain unusual numbering.
+  while (usedNumbers.has(candidate.toLowerCase())) {
+    sequence += 1;
+    candidate = `${prefix}${String(sequence).padStart(4, "0")}`;
+  }
+
+  return candidate;
 }
 
 function renderInvoiceForm(container) {
