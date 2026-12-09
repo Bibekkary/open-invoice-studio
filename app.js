@@ -956,10 +956,16 @@ function quotationStatus(quote) {
 }
 
 function renderQuotationsPage(container) {
-  const totalValue = AppState.quotations.reduce((sum, quote) => sum + (Number(quote.total) || 0), 0);
-  const accepted = AppState.quotations.filter(quote => quotationStatus(quote) === "Accepted");
-  const acceptedValue = accepted.reduce((sum, quote) => sum + (Number(quote.total) || 0), 0);
   const today = new Date().toISOString().slice(0, 10);
+  const statusCounts = { Draft: 0, Sent: 0, Accepted: 0, Rejected: 0, Expired: 0 };
+  AppState.quotations.forEach(quote => {
+    const status = quotationStatus(quote);
+    statusCounts[status] = (statusCounts[status] || 0) + 1;
+  });
+  const totalValue = AppState.quotations.reduce((sum, quote) => sum + (Number(quote.total) || 0), 0);
+  const acceptedValue = AppState.quotations
+    .filter(quote => quotationStatus(quote) === "Accepted")
+    .reduce((sum, quote) => sum + (Number(quote.total) || 0), 0);
   const customerOptions = AppState.customers.map(customer =>
     `<option value="${escapeHTML(customer.id)}">${escapeHTML(customer.name)}</option>`
   ).join("");
@@ -972,8 +978,11 @@ function renderQuotationsPage(container) {
     </div>
     <div class="quotation-summary-grid">
       <article class="quotation-summary-card"><span>Total Quotations</span><strong>${AppState.quotations.length}</strong><small>All quotations saved</small></article>
-      <article class="quotation-summary-card"><span>Quotation Value</span><strong>${CurrencyManager.format(totalValue)}</strong><small>Total value of all quotations</small></article>
-      <article class="quotation-summary-card"><span>Accepted Value</span><strong>${CurrencyManager.format(acceptedValue)}</strong><small>${accepted.length} accepted quotation(s)</small></article>
+      <article class="quotation-summary-card"><span>Draft</span><strong>${statusCounts.Draft}</strong><small>Not yet shared</small></article>
+      <article class="quotation-summary-card"><span>Sent</span><strong>${statusCounts.Sent}</strong><small>Awaiting customer response</small></article>
+      <article class="quotation-summary-card"><span>Accepted</span><strong>${statusCounts.Accepted}</strong><small>${CurrencyManager.format(acceptedValue)} accepted value</small></article>
+      <article class="quotation-summary-card"><span>Rejected / Expired</span><strong>${statusCounts.Rejected + statusCounts.Expired}</strong><small>${statusCounts.Rejected} rejected · ${statusCounts.Expired} expired</small></article>
+      <article class="quotation-summary-card quotation-summary-value"><span>Total Quotation Value</span><strong>${CurrencyManager.format(totalValue)}</strong><small>Combined value of all quotations</small></article>
     </div>
 
     <section class="quotation-panel" id="quotationFormPanel" hidden>
@@ -983,27 +992,27 @@ function renderQuotationsPage(container) {
         <div class="quotation-form-grid">
           <label>Quotation Number *<input id="quotationNumber" maxlength="50" required></label>
           <label>Quotation Date *<input id="quotationDate" type="date" value="${today}" required></label>
-          <label>Valid Until<input id="quotationValidUntil" type="date"></label>
+          <label>Valid Until<input id="quotationValidUntil" type="date" min="${today}"></label>
           <label>Customer *<select id="quotationCustomer" required><option value="">Select customer</option>${customerOptions}</select></label>
           <label>Your Business State *<select id="quotationSellerState" required><option value="">Select state</option>${stateOptions}</select></label>
           <label>Customer State *<select id="quotationBuyerState" required><option value="">Select state</option>${stateOptions}</select></label>
           <label>Quotation Status<select id="quotationStatus"><option>Draft</option><option>Sent</option><option>Accepted</option><option>Rejected</option></select></label>
         </div>
         <div class="quotation-items-section">
-          <div class="quotation-subheading"><h4>Items / Services</h4><button type="button" class="secondary-button" id="addQuotationItemBtn">+ Add Item</button></div>
+          <div class="quotation-subheading"><h4>Items / Services</h4><button type="button" class="primary-button quotation-add-item-button" id="addQuotationItemBtn">+ Add Item</button></div>
           <div class="table-container"><table class="quotation-items-table"><thead><tr><th>Description</th><th>HSN/SAC</th><th>Qty</th><th>Rate (₹)</th><th>GST %</th><th>Taxable</th><th></th></tr></thead><tbody id="quotationItemsBody"></tbody></table></div>
         </div>
-        <div class="quotation-total-box" id="quotationTotals" aria-live="polite"></div>
+        <div class="quotation-summary-layout"><div class="quotation-summary-help"><strong>Quotation estimate</strong><p>Taxes are calculated using the selected business and customer states. The final invoice can be reviewed before issue.</p></div><div class="quotation-total-box" id="quotationTotals" aria-live="polite"></div></div>
         <label class="quotation-notes-label">Terms, scope or additional notes<textarea id="quotationNotes" rows="3" maxlength="2000" placeholder="Describe the scope, delivery terms, exclusions or payment conditions..."></textarea></label>
         <div class="quotation-form-actions"><button type="submit" class="primary-button" id="saveQuotationBtn">Save Quotation</button><button type="button" class="secondary-button" id="cancelQuotationBtn">Cancel</button></div>
       </form>
     </section>
 
     <section class="quotation-panel">
-      <div class="quotation-panel-heading"><div><h3>Quotation Register</h3><p>Search, review, update and convert your quotations.</p></div><span class="quotation-count">${AppState.quotations.length} record(s)</span></div>
+      <div class="quotation-panel-heading"><div><h3>Quotation Register</h3><p>Search, review, update and convert accepted quotations.</p></div><span class="quotation-count" id="quotationRecordCount">${AppState.quotations.length} record(s)</span></div>
       <div class="quotation-toolbar"><input type="search" id="quotationSearch" placeholder="Search quotation number or customer..." aria-label="Search quotations"><select id="quotationFilter" aria-label="Filter quotations"><option value="All">All statuses</option><option>Draft</option><option>Sent</option><option>Accepted</option><option>Rejected</option><option>Expired</option></select></div>
       <div class="table-container"><table class="quotations-table"><thead><tr><th>Quotation No.</th><th>Customer</th><th>Date</th><th>Valid Until</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead><tbody id="quotationsTableBody"></tbody></table></div>
-      <p class="quotation-footnote">Quotations are saved locally in this browser. Converting a quotation creates a separate invoice; it does not delete or alter the original quotation.</p>
+      <p class="quotation-footnote">Quotations are saved locally in this browser. Converting an accepted quotation creates a separate invoice; the original quotation remains saved.</p>
     </section>`;
 
   const form = document.getElementById("quotationForm");
@@ -1012,7 +1021,7 @@ function renderQuotationsPage(container) {
 
   function addRow(line = {}) {
     const row = document.createElement("tr");
-    row.innerHTML = `<td><input class="quote-line-description" type="text" maxlength="160" placeholder="Item / service" required value="${escapeHTML(line.description || "")}"></td><td><input class="quote-line-hsn" type="text" maxlength="20" placeholder="HSN/SAC" value="${escapeHTML(line.hsn || "")}"></td><td><input class="quote-line-quantity" type="number" min="0.01" step="0.01" value="${Number(line.quantity || 1)}" required></td><td><input class="quote-line-rate" type="number" min="0" step="0.01" value="${Number(line.rate || 0)}" required></td><td><select class="quote-line-gst"><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option><option value="28">28%</option></select></td><td class="quote-line-taxable">${CurrencyManager.format(0)}</td><td><button type="button" class="quote-remove-item" aria-label="Remove item">×</button></td>`;
+    row.innerHTML = `<td><input class="quote-line-description" type="text" maxlength="160" placeholder="Item / service" required value="${escapeHTML(line.description || "")}"></td><td><input class="quote-line-hsn" type="text" maxlength="20" placeholder="HSN/SAC" value="${escapeHTML(line.hsn || "")}"></td><td><input class="quote-line-quantity" type="number" min="0.01" step="0.01" value="${Number(line.quantity ?? 1)}" required></td><td><input class="quote-line-rate" type="number" min="0" step="0.01" value="${Number(line.rate ?? 0)}" required></td><td><select class="quote-line-gst"><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option><option value="28">28%</option></select></td><td class="quote-line-taxable">${CurrencyManager.format(0)}</td><td><button type="button" class="quote-remove-item" aria-label="Remove item" title="Remove item">×</button></td>`;
     row.querySelector(".quote-line-gst").value = String(line.gstRate ?? 18);
     itemsBody.appendChild(row);
     updateTotals();
@@ -1020,8 +1029,8 @@ function renderQuotationsPage(container) {
 
   function getLines() {
     return Array.from(itemsBody.querySelectorAll("tr")).map(row => {
-      const quantity = Math.max(0, Number(row.querySelector(".quote-line-quantity").value) || 0);
-      const rate = Math.max(0, Number(row.querySelector(".quote-line-rate").value) || 0);
+      const quantity = Number(row.querySelector(".quote-line-quantity").value) || 0;
+      const rate = Number(row.querySelector(".quote-line-rate").value) || 0;
       const gstRate = Number(row.querySelector(".quote-line-gst").value) || 0;
       const taxable = quantity * rate;
       const tax = taxable * gstRate / 100;
@@ -1037,7 +1046,10 @@ function renderQuotationsPage(container) {
     itemsBody.querySelectorAll("tr").forEach((row, index) => {
       row.querySelector(".quote-line-taxable").textContent = CurrencyManager.format(lines[index]?.taxable || 0);
     });
-    document.getElementById("quotationTotals").innerHTML = `<div><span>Taxable Amount</span><strong>${CurrencyManager.format(totals.taxable)}</strong></div><div><span>${totals.intraState ? "CGST" : "IGST"}</span><strong>${CurrencyManager.format(totals.intraState ? totals.cgst : totals.igst)}</strong></div>${totals.intraState ? `<div><span>SGST</span><strong>${CurrencyManager.format(totals.sgst)}</strong></div>` : ""}<div class="quotation-grand-total"><span>Estimated Total</span><strong>${CurrencyManager.format(totals.total)}</strong></div><small>${seller && buyer ? (totals.intraState ? "Intra-state estimate: CGST + SGST" : "Inter-state estimate: IGST") : "Select both states to determine the GST breakdown."}</small>`;
+    const taxMarkup = totals.intraState
+      ? `<div><span>CGST</span><strong>${CurrencyManager.format(totals.cgst)}</strong></div><div><span>SGST</span><strong>${CurrencyManager.format(totals.sgst)}</strong></div>`
+      : `<div><span>IGST</span><strong>${CurrencyManager.format(totals.igst)}</strong></div>`;
+    document.getElementById("quotationTotals").innerHTML = `<div><span>Taxable Amount</span><strong>${CurrencyManager.format(totals.taxable)}</strong></div>${taxMarkup}<div class="quotation-grand-total"><span>Estimated Total</span><strong>${CurrencyManager.format(totals.total)}</strong></div><small>${seller && buyer ? (totals.intraState ? "Intra-state estimate: CGST + SGST" : "Inter-state estimate: IGST") : "Select both states to determine the GST breakdown."}</small>`;
   }
 
   function resetForm() {
@@ -1045,6 +1057,7 @@ function renderQuotationsPage(container) {
     document.getElementById("quotationId").value = "";
     document.getElementById("quotationNumber").value = nextQuotationNumber();
     document.getElementById("quotationDate").value = today;
+    document.getElementById("quotationValidUntil").min = today;
     document.getElementById("quotationStatus").value = "Draft";
     if (AppState.business.state) document.getElementById("quotationSellerState").value = AppState.business.state;
     itemsBody.innerHTML = "";
@@ -1065,7 +1078,7 @@ function renderQuotationsPage(container) {
       document.getElementById("quotationCustomer").value = quote.customerId || "";
       document.getElementById("quotationSellerState").value = quote.sellerState || "";
       document.getElementById("quotationBuyerState").value = quote.buyerState || "";
-      document.getElementById("quotationStatus").value = quote.status || "Draft";
+      document.getElementById("quotationStatus").value = ["Draft", "Sent", "Accepted", "Rejected"].includes(quote.status) ? quote.status : "Draft";
       document.getElementById("quotationNotes").value = quote.notes || "";
       itemsBody.innerHTML = "";
       (quote.lines || []).forEach(addRow);
@@ -1093,6 +1106,7 @@ function renderQuotationsPage(container) {
       const matches = `${quote.number || ""} ${quote.customerName || ""}`.toLowerCase().includes(term);
       return matches && (filter === "All" || filter === status);
     });
+    document.getElementById("quotationRecordCount").textContent = `${rows.length} of ${AppState.quotations.length} record(s)`;
     const tbody = document.getElementById("quotationsTableBody");
     if (!rows.length) {
       tbody.innerHTML = `<tr><td colspan="7" class="empty-state">${AppState.quotations.length ? "No matching quotations." : "No quotations yet. Create your first quotation."}</td></tr>`;
@@ -1101,7 +1115,8 @@ function renderQuotationsPage(container) {
     tbody.innerHTML = rows.map(quote => {
       const status = quotationStatus(quote);
       const converted = AppState.invoices.some(invoice => invoice.sourceQuotationId === quote.id);
-      return `<tr><td><strong>${escapeHTML(quote.number)}</strong></td><td>${escapeHTML(quote.customerName || "—")}</td><td>${escapeHTML(quote.date || "—")}</td><td>${escapeHTML(quote.validUntil || "—")}</td><td><strong>${CurrencyManager.format(quote.total)}</strong></td><td><span class="quotation-status quotation-status-${status.toLowerCase().replace(/\s+/g, "-")}">${status}</span></td><td class="quotation-actions"><button type="button" data-quote-action="print" data-id="${escapeHTML(quote.id)}">Print</button><button type="button" data-quote-action="edit" data-id="${escapeHTML(quote.id)}">Edit</button><button type="button" data-quote-action="convert" data-id="${escapeHTML(quote.id)}" ${converted ? "disabled" : ""}>${converted ? "Invoiced" : "Convert"}</button><button type="button" data-quote-action="delete" data-id="${escapeHTML(quote.id)}">Delete</button></td></tr>`;
+      const canConvert = status === "Accepted";
+      return `<tr><td><strong>${escapeHTML(quote.number)}</strong></td><td>${escapeHTML(quote.customerName || "—")}</td><td>${escapeHTML(quote.date || "—")}</td><td>${escapeHTML(quote.validUntil || "—")}</td><td><strong>${CurrencyManager.format(quote.total)}</strong></td><td><span class="quotation-status quotation-status-${status.toLowerCase().replace(/\s+/g, "-")}">${status}</span></td><td class="quotation-actions"><button type="button" data-quote-action="print" data-id="${escapeHTML(quote.id)}">Print</button><button type="button" data-quote-action="edit" data-id="${escapeHTML(quote.id)}">Edit</button><button type="button" data-quote-action="convert" data-id="${escapeHTML(quote.id)}" ${converted || !canConvert ? "disabled" : ""} title="${converted ? "Already converted" : canConvert ? "Convert to invoice" : "Mark this quotation as Accepted before converting"}">${converted ? "Invoiced" : "Convert"}</button><button type="button" data-quote-action="delete" data-id="${escapeHTML(quote.id)}">Delete</button></td></tr>`;
     }).join("");
   }
 
@@ -1128,6 +1143,9 @@ function renderQuotationsPage(container) {
   });
   document.getElementById("quotationSellerState").addEventListener("change", updateTotals);
   document.getElementById("quotationBuyerState").addEventListener("change", updateTotals);
+  document.getElementById("quotationDate").addEventListener("change", event => {
+    document.getElementById("quotationValidUntil").min = event.target.value || today;
+  });
   form.addEventListener("submit", event => {
     event.preventDefault();
     const customer = AppState.customers.find(item => item.id === document.getElementById("quotationCustomer").value);
@@ -1135,16 +1153,18 @@ function renderQuotationsPage(container) {
     const sellerState = document.getElementById("quotationSellerState").value;
     const buyerState = document.getElementById("quotationBuyerState").value;
     const number = document.getElementById("quotationNumber").value.trim();
+    const date = document.getElementById("quotationDate").value;
+    const validUntil = document.getElementById("quotationValidUntil").value;
     if (!customer) return alert("Please select a customer.");
     if (!sellerState || !buyerState) return alert("Please select both business and customer states.");
-    if (!lines.length || lines.some(line => !line.description || line.quantity <= 0)) return alert("Enter a description and valid quantity for every item.");
+    if (!lines.length || lines.some(line => !line.description || !Number.isFinite(line.quantity) || line.quantity <= 0 || !Number.isFinite(line.rate) || line.rate < 0)) return alert("Enter a description, positive quantity and valid rate for every item.");
     if (!number) return alert("Please enter a quotation number.");
-    if (AppState.quotations.some(item => item.number.toLowerCase() === number.toLowerCase() && item.id !== AppState.editingQuotationId)) return alert("That quotation number already exists.");
+    if (!date) return alert("Please select the quotation date.");
+    if (validUntil && validUntil < date) return alert("The validity date cannot be earlier than the quotation date.");
+    if (AppState.quotations.some(item => String(item.number).toLowerCase() === number.toLowerCase() && item.id !== AppState.editingQuotationId)) return alert("That quotation number already exists.");
     const totals = calculateInvoiceTotals(lines, sellerState, buyerState);
     const quote = {
-      id: AppState.editingQuotationId || makeId(), number,
-      date: document.getElementById("quotationDate").value,
-      validUntil: document.getElementById("quotationValidUntil").value,
+      id: AppState.editingQuotationId || makeId(), number, date, validUntil,
       customerId: customer.id, customerName: customer.name,
       customerGSTIN: customer.taxId || "", customerAddress: customer.address || "",
       sellerBusiness: { ...AppState.business }, sellerState, buyerState, lines, ...totals,
@@ -1152,7 +1172,6 @@ function renderQuotationsPage(container) {
       notes: document.getElementById("quotationNotes").value.trim(),
       updatedAt: new Date().toISOString()
     };
-    if (!quote.date) return alert("Please select the quotation date.");
     const index = AppState.quotations.findIndex(item => item.id === quote.id);
     if (index >= 0) AppState.quotations[index] = quote;
     else AppState.quotations.unshift(quote);
@@ -1164,7 +1183,7 @@ function renderQuotationsPage(container) {
   document.getElementById("quotationFilter").addEventListener("change", renderRows);
   document.getElementById("quotationsTableBody").addEventListener("click", event => {
     const button = event.target.closest("button[data-quote-action]");
-    if (!button) return;
+    if (!button || button.disabled) return;
     const quote = AppState.quotations.find(item => item.id === button.dataset.id);
     if (!quote) return;
     const action = button.dataset.quoteAction;
@@ -1185,10 +1204,21 @@ function printQuotation(quotationId) {
   if (!quote) return;
   const business = quote.sellerBusiness || AppState.business;
   const rows = (quote.lines || []).map(line => `<tr><td>${escapeHTML(line.description)}</td><td>${escapeHTML(line.hsn || "—")}</td><td>${Number(line.quantity || 0)}</td><td>${CurrencyManager.format(line.rate)}</td><td>${Number(line.gstRate || 0)}%</td><td>${CurrencyManager.format(line.taxable)}</td><td>${CurrencyManager.format(line.total)}</td></tr>`).join("");
-  const taxRows = quote.intraState ? `<tr><td>CGST</td><td>${CurrencyManager.format(quote.cgst)}</td></tr><tr><td>SGST</td><td>${CurrencyManager.format(quote.sgst)}</td></tr>` : `<tr><td>IGST</td><td>${CurrencyManager.format(quote.igst)}</td></tr>`;
+  const taxRows = quote.intraState
+    ? `<tr><td>CGST</td><td>${CurrencyManager.format(quote.cgst)}</td></tr><tr><td>SGST</td><td>${CurrencyManager.format(quote.sgst)}</td></tr>`
+    : `<tr><td>IGST</td><td>${CurrencyManager.format(quote.igst)}</td></tr>`;
+  const logo = business.logo ? `<img class="business-logo" src="${escapeHTML(business.logo)}" alt="Business logo">` : "";
+  const bankDetails = [business.bankAccountName, business.bankName, business.accountNumber ? `A/C: ${business.accountNumber}` : "", business.ifsc ? `IFSC: ${business.ifsc}` : "", business.upiId ? `UPI: ${business.upiId}` : ""].filter(Boolean).join(" · ");
   const win = window.open("", "_blank");
   if (!win) return alert("Your browser blocked the quotation print window. Allow pop-ups and try again.");
-  win.document.write(`<!doctype html><html><head><title>${escapeHTML(quote.number)}</title><style>body{font-family:Arial,sans-serif;color:#202b36;max-width:950px;margin:30px auto;padding:20px}h1{margin:0;color:#167653}p{line-height:1.55}.muted{color:#667085}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{border:1px solid #dfe5e9;padding:9px;text-align:left;font-size:12px}th{background:#f3f6f5}.totals{width:330px;margin-left:auto}.totals td{border:0;border-bottom:1px solid #e5e7eb}.grand{font-size:17px;font-weight:bold}.print{padding:10px 16px;margin-bottom:20px}@media print{.print{display:none}body{margin:0;padding:0}}</style></head><body><button class="print" onclick="window.print()">Print / Save as PDF</button><h1>QUOTATION</h1><p class="muted">${escapeHTML(business.name || APP_CONFIG.name)}</p><p>${escapeHTML(business.address || "")}<br>${escapeHTML(business.phone || "")} ${escapeHTML(business.email || "")}<br>GSTIN: ${escapeHTML(business.gstin || "—")}</p><hr><p><strong>Quotation No:</strong> ${escapeHTML(quote.number)}<br><strong>Date:</strong> ${escapeHTML(quote.date)}<br><strong>Valid Until:</strong> ${escapeHTML(quote.validUntil || "Not specified")}<br><strong>Status:</strong> ${escapeHTML(quotationStatus(quote))}</p><h3>Prepared For</h3><p><strong>${escapeHTML(quote.customerName)}</strong><br>${escapeHTML(quote.customerAddress || "")}<br>GSTIN: ${escapeHTML(quote.customerGSTIN || "—")}<br>Place of supply: ${escapeHTML(quote.buyerState || "—")}</p><table><thead><tr><th>Description</th><th>HSN/SAC</th><th>Qty</th><th>Rate</th><th>GST</th><th>Taxable</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table><table class="totals"><tr><td>Taxable Amount</td><td>${CurrencyManager.format(quote.taxable)}</td></tr>${taxRows}<tr class="grand"><td>Estimated Total</td><td>${CurrencyManager.format(quote.total)}</td></tr></table><p><strong>Terms / Notes</strong><br>${escapeHTML(quote.notes || "—").replace(/\n/g,"<br>")}</p><p class="muted">This is a quotation/estimate, not a tax invoice. Final tax treatment and applicable rates should be verified before invoicing.</p></body></html>`);
+  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHTML(quote.number)}</title><style>
+    *{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#202b36;max-width:980px;margin:28px auto;padding:24px;line-height:1.45}h1{margin:0;color:#167653;font-size:27px;letter-spacing:.5px}.muted{color:#667085}.header{display:flex;align-items:center;gap:16px;border-bottom:2px solid #167653;padding-bottom:18px}.business-logo{max-width:105px;max-height:75px;object-fit:contain}.business-info{flex:1}.business-info h2{margin:0 0 5px;font-size:20px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:22px 0}.meta-box{border:1px solid #dfe5e9;border-radius:8px;padding:14px}.meta-box h3{margin:0 0 8px;font-size:13px;color:#167653;text-transform:uppercase}.meta-box p{margin:3px 0;font-size:12px}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #dfe5e9;padding:9px;text-align:left;font-size:11px}th{background:#f3f6f5}.totals{width:340px;margin:18px 0 0 auto}.totals td{border:0;border-bottom:1px solid #e5e7eb}.grand{font-size:16px;font-weight:bold}.notes{margin-top:22px;padding:14px;background:#f8faf9;border-radius:8px;font-size:12px}.bank{margin-top:16px;font-size:11px}.signature{margin:55px 0 0 auto;width:220px;text-align:center;border-top:1px solid #667085;padding-top:8px;font-size:11px}.print{padding:10px 16px;margin-bottom:18px;border:0;border-radius:6px;background:#167653;color:#fff;cursor:pointer}@media print{.print{display:none}body{margin:0;padding:8px;max-width:none}.meta-box,.notes{break-inside:avoid}}
+    </style></head><body><button class="print" onclick="window.print()">Print / Save as PDF</button>
+    <header class="header">${logo}<div class="business-info"><h2>${escapeHTML(business.name || APP_CONFIG.name)}</h2><p class="muted">${escapeHTML(business.address || "").replace(/\n/g,"<br>")}<br>${escapeHTML(business.phone || "")} ${escapeHTML(business.email || "")}<br>GSTIN: ${escapeHTML(business.gstin || "—")}</p></div><h1>QUOTATION</h1></header>
+    <section class="meta"><div class="meta-box"><h3>Quotation Details</h3><p><strong>Quotation No:</strong> ${escapeHTML(quote.number)}</p><p><strong>Date:</strong> ${escapeHTML(quote.date)}</p><p><strong>Valid Until:</strong> ${escapeHTML(quote.validUntil || "Not specified")}</p><p><strong>Status:</strong> ${escapeHTML(quotationStatus(quote))}</p></div><div class="meta-box"><h3>Prepared For</h3><p><strong>${escapeHTML(quote.customerName)}</strong></p><p>${escapeHTML(quote.customerAddress || "").replace(/\n/g,"<br>")}</p><p>GSTIN: ${escapeHTML(quote.customerGSTIN || "—")}</p><p>Place of supply: ${escapeHTML(quote.buyerState || "—")}</p></div></section>
+    <table><thead><tr><th>Description</th><th>HSN/SAC</th><th>Qty</th><th>Rate</th><th>GST</th><th>Taxable</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>
+    <table class="totals"><tr><td>Taxable Amount</td><td>${CurrencyManager.format(quote.taxable)}</td></tr>${taxRows}<tr class="grand"><td>Estimated Total</td><td>${CurrencyManager.format(quote.total)}</td></tr></table>
+    <div class="notes"><strong>Terms, Scope & Notes</strong><br>${escapeHTML(quote.notes || "No additional terms specified.").replace(/\n/g,"<br>")}</div>${bankDetails ? `<p class="bank"><strong>Payment Details:</strong> ${escapeHTML(bankDetails)}</p>` : ""}<div class="signature">Authorized Signature</div><p class="muted" style="font-size:10px;margin-top:24px">This is a quotation/estimate, not a tax invoice. Final tax treatment and applicable rates should be verified before invoicing.</p></body></html>`);
   win.document.close();
 }
 
