@@ -1913,91 +1913,221 @@ function printInvoice(invoiceId) {
 /* TAX SETTINGS */
 
 function renderTaxSettingsPage(container) {
-  const settings = { ...AppState.taxSettings };
+  const settings = {
+    gstRegistered: AppState.taxSettings?.gstRegistered !== false,
+    registrationType: AppState.taxSettings?.registrationType === "Composition" ? "Composition" : "Regular",
+    defaultGstRate: [0, 5, 12, 18, 28].includes(Number(AppState.taxSettings?.defaultGstRate))
+      ? Number(AppState.taxSettings.defaultGstRate) : 18,
+    requireHsn: AppState.taxSettings?.requireHsn === true
+  };
   const business = AppState.business || {};
   const gstRates = [0, 5, 12, 18, 28];
-  const rateOptions = gstRates.map(rate => `<option value="${rate}" ${Number(settings.defaultGstRate) === rate ? "selected" : ""}>${rate}%</option>`).join("");
+  const rateOptions = gstRates.map(rate =>
+    `<option value="${rate}" ${settings.defaultGstRate === rate ? "selected" : ""}>${rate}%</option>`
+  ).join("");
+  const registrationLabel = settings.gstRegistered ? "Registered" : "Not registered";
+  const schemeLabel = settings.gstRegistered ? settings.registrationType : "Not applicable";
 
   container.innerHTML = `
     <div class="tax-settings-page">
-      <div class="tax-settings-heading">
-        <div><span class="tax-settings-eyebrow">PREFERENCES / TAX</span><h2>Tax Settings</h2><p>Configure the GST defaults used when you create new invoices and quotations.</p></div>
-        <span class="tax-local-status"><span></span> Saved in this browser</span>
+      <div class="section-heading tax-page-title-row">
+        <div>
+          <span class="tax-settings-eyebrow">PREFERENCES / TAX</span>
+          <h2>Tax Settings</h2>
+          <p>Manage the GST information and defaults used when preparing new invoices and quotations.</p>
+        </div>
+        <span class="tax-local-status"><span></span> Stored locally in this browser</span>
       </div>
 
-      <div class="tax-settings-notice"><strong>Important</strong><p>These preferences help prefill your documents; they are not a tax-compliance or eligibility checker. Confirm your registration, applicable rates, HSN/SAC and filing obligations with a qualified tax professional. Changing these settings will not rewrite existing invoices or quotations.</p></div>
+      <div class="tax-settings-notice" role="note">
+        <strong>Important tax information</strong>
+        <p>These settings help prefill documents and apply basic calculations. They do not verify GST registration, determine the legally correct rate or HSN/SAC, or check place-of-supply and filing obligations. Confirm the treatment of each transaction with a qualified tax professional. Changes apply to new documents and do not rewrite saved invoices or quotations.</p>
+      </div>
+
+      <div class="tax-overview-grid" aria-label="Current tax profile">
+        <article class="tax-overview-card">
+          <span>GST registration</span>
+          <strong>${escapeHTML(registrationLabel)}</strong>
+          <small>${settings.gstRegistered ? `Scheme: ${escapeHTML(schemeLabel)}` : "Registration status recorded in this app"}</small>
+        </article>
+        <article class="tax-overview-card">
+          <span>Default GST rate</span>
+          <strong>${settings.defaultGstRate}%</strong>
+          <small>Prefilled on newly added invoice and quotation items</small>
+        </article>
+        <article class="tax-overview-card">
+          <span>HSN / SAC codes</span>
+          <strong>${settings.requireHsn ? "Required" : "Optional"}</strong>
+          <small>${settings.requireHsn ? "Every line needs a code before saving" : "Can be entered when applicable"}</small>
+        </article>
+      </div>
 
       <form id="taxSettingsForm" class="tax-settings-form">
         <section class="tax-settings-card">
-          <div class="tax-card-heading"><span class="tax-card-icon">₹</span><div><h3>GST Registration</h3><p>Record your business registration status.</p></div></div>
-          <div class="tax-settings-grid">
-            <label class="tax-setting-field"><span>GST registration status</span><select id="taxGstRegistered"><option value="true" ${settings.gstRegistered !== false ? "selected" : ""}>Registered</option><option value="false" ${settings.gstRegistered === false ? "selected" : ""}>Not registered</option></select><small>This is a record of your status. It does not verify your GSTIN.</small></label>
-            <label class="tax-setting-field"><span>Registration scheme</span><select id="taxRegistrationType"><option value="Regular" ${settings.registrationType !== "Composition" ? "selected" : ""}>Regular</option><option value="Composition" ${settings.registrationType === "Composition" ? "selected" : ""}>Composition</option></select><small>Choose the scheme that matches your registration.</small></label>
-            <div class="tax-setting-info"><span>Business GSTIN</span><strong>${escapeHTML(business.gstin || "Not added")}</strong><small>Manage your GSTIN in Business Settings. It will be shown on documents when available.</small></div>
-            <div class="tax-setting-info"><span>Business state</span><strong>${escapeHTML(business.state || "Not selected")}</strong><small>Business state is maintained in Business Settings and selected on each document.</small></div>
+          <div class="tax-card-heading">
+            <span class="tax-card-icon">₹</span>
+            <div><h3>GST Registration</h3><p>Record the registration details that apply to your business.</p></div>
           </div>
-          <div class="tax-inline-warning" id="taxRegistrationWarning" hidden></div>
+          <div class="tax-settings-grid">
+            <label class="tax-setting-field" for="taxGstRegistered">
+              <span>GST registration status</span>
+              <select id="taxGstRegistered">
+                <option value="true" ${settings.gstRegistered ? "selected" : ""}>Registered</option>
+                <option value="false" ${!settings.gstRegistered ? "selected" : ""}>Not registered</option>
+              </select>
+              <small>This is a record you maintain. The app does not verify your registration.</small>
+            </label>
+            <label class="tax-setting-field" for="taxRegistrationType">
+              <span>Registration scheme</span>
+              <select id="taxRegistrationType">
+                <option value="Regular" ${settings.registrationType === "Regular" ? "selected" : ""}>Regular</option>
+                <option value="Composition" ${settings.registrationType === "Composition" ? "selected" : ""}>Composition</option>
+              </select>
+              <small>Select the scheme shown on your GST registration, if registered.</small>
+            </label>
+            <div class="tax-setting-info">
+              <span>Business GSTIN</span>
+              <strong>${escapeHTML(business.gstin || "Not added")}</strong>
+              <small>GSTIN is managed in Business Settings. This page does not validate it.</small>
+            </div>
+            <div class="tax-setting-info">
+              <span>Business state</span>
+              <strong>${escapeHTML(business.state || "Not selected")}</strong>
+              <small>The business state is maintained in Business Settings and selected on each document.</small>
+            </div>
+          </div>
+          <div class="tax-inline-warning" id="taxRegistrationWarning" role="status" hidden></div>
+          <div class="tax-card-inline-actions">
+            <button type="button" class="secondary-button" id="openBusinessSettings">Update business details</button>
+          </div>
         </section>
 
         <section class="tax-settings-card">
-          <div class="tax-card-heading"><span class="tax-card-icon">%</span><div><h3>GST Defaults</h3><p>Set the default rate for newly added line items.</p></div></div>
-          <div class="tax-settings-grid">
-            <label class="tax-setting-field"><span>Default GST rate</span><select id="taxDefaultGstRate">${rateOptions}</select><small>New invoice and quotation rows will start with this rate. You can change the rate on each line.</small></label>
-            <label class="tax-setting-field"><span>HSN/SAC requirement</span><select id="taxRequireHsn"><option value="false" ${!settings.requireHsn ? "selected" : ""}>Optional</option><option value="true" ${settings.requireHsn ? "selected" : ""}>Required on every line</option></select><small>When required, saving an invoice or quotation is blocked until every line has an HSN/SAC code.</small></label>
+          <div class="tax-card-heading">
+            <span class="tax-card-icon">%</span>
+            <div><h3>GST Defaults</h3><p>Choose the starting values for new invoice and quotation line items.</p></div>
           </div>
-          <div class="tax-rate-reference"><h4>Available GST rates</h4><div class="tax-rate-chips">${gstRates.map(rate => `<span>${rate}%</span>`).join("")}</div><p>These are the selectable rates currently supported by the invoice and quotation forms. The correct rate depends on the goods or services and applicable rules.</p></div>
+          <div class="tax-settings-grid">
+            <label class="tax-setting-field" for="taxDefaultGstRate">
+              <span>Default GST rate</span>
+              <select id="taxDefaultGstRate">${rateOptions}</select>
+              <small>This is only a starting value. Review and change the rate for each item when required.</small>
+            </label>
+            <label class="tax-setting-field" for="taxRequireHsn">
+              <span>HSN / SAC requirement</span>
+              <select id="taxRequireHsn">
+                <option value="false" ${!settings.requireHsn ? "selected" : ""}>Optional</option>
+                <option value="true" ${settings.requireHsn ? "selected" : ""}>Required on every line</option>
+              </select>
+              <small>When required, the app prevents saving an invoice or quotation if any item line has no HSN/SAC code.</small>
+            </label>
+          </div>
+          <div class="tax-rate-reference">
+            <h4>GST rates available in this app</h4>
+            <div class="tax-rate-chips">${gstRates.map(rate => `<span class="${settings.defaultGstRate === rate ? "is-default" : ""}">${rate}%${settings.defaultGstRate === rate ? " · Default" : ""}</span>`).join("")}</div>
+            <p>The available choices in this app are 0%, 5%, 12%, 18% and 28%. This is not a complete legal rate schedule. Applicable rates and conditions depend on the specific goods or services and current rules.</p>
+          </div>
         </section>
 
         <section class="tax-settings-card">
-          <div class="tax-card-heading"><span class="tax-card-icon">⇄</span><div><h3>How GST is calculated</h3><p>The app uses the seller and customer states selected on each document.</p></div></div>
+          <div class="tax-card-heading">
+            <span class="tax-card-icon">⇄</span>
+            <div><h3>How the app displays GST</h3><p>Basic state-based split used in the invoice and quotation calculations.</p></div>
+          </div>
           <div class="tax-calculation-grid">
-            <article><span class="tax-calc-tag">Same state</span><h4>CGST + SGST</h4><p>The line-item GST amount is split equally between CGST and SGST.</p></article>
-            <article><span class="tax-calc-tag">Different states</span><h4>IGST</h4><p>The line-item GST amount is shown as IGST.</p></article>
+            <article>
+              <span class="tax-calc-tag">Same selected state</span>
+              <h4>CGST + SGST</h4>
+              <p>The calculated line-item GST is split equally into Central GST and State GST.</p>
+              <div class="tax-example">Example: 18% GST → 9% CGST + 9% SGST</div>
+            </article>
+            <article>
+              <span class="tax-calc-tag">Different selected states</span>
+              <h4>IGST</h4>
+              <p>The calculated line-item GST is displayed as Integrated GST.</p>
+              <div class="tax-example">Example: 18% GST → 18% IGST</div>
+            </article>
           </div>
-          <p class="tax-settings-footnote">The state comparison is a basic document calculation. Place-of-supply rules and special transactions may require a different treatment.</p>
+          <p class="tax-settings-footnote">The app compares the seller and customer states selected on the document. This is a simplified calculation and does not determine place of supply, exemptions, exports, reverse charge, special schemes or other exceptions.</p>
         </section>
 
-        <div class="tax-settings-actions"><button type="submit" class="primary-button">Save Tax Settings</button><button type="button" class="secondary-button" id="resetTaxSettings">Reset Defaults</button></div>
+        <section class="tax-settings-card tax-settings-guidance">
+          <div class="tax-card-heading">
+            <span class="tax-card-icon">✓</span>
+            <div><h3>Before issuing a document</h3><p>A quick review helps reduce avoidable errors.</p></div>
+          </div>
+          <ul class="tax-checklist">
+            <li>Confirm the business GSTIN and registration details in Business Settings.</li>
+            <li>Check the customer's details and the correct customer state.</li>
+            <li>Verify the HSN/SAC code and applicable GST rate for every item.</li>
+            <li>Review the tax split, taxable value and final total before saving or printing.</li>
+          </ul>
+        </section>
+
+        <div class="tax-settings-actions">
+          <button type="submit" class="primary-button">Save Tax Settings</button>
+          <button type="button" class="secondary-button" id="resetTaxSettings">Reset Defaults</button>
+          <span class="tax-save-hint">Your settings are saved only in this browser.</span>
+        </div>
       </form>
     </div>`;
 
   const registered = document.getElementById("taxGstRegistered");
   const scheme = document.getElementById("taxRegistrationType");
   const warning = document.getElementById("taxRegistrationWarning");
+
   function updateRegistrationNotice() {
     const isRegistered = registered.value === "true";
-    const isComposition = scheme.value === "Composition";
+    const isComposition = isRegistered && scheme.value === "Composition";
     scheme.disabled = !isRegistered;
-    warning.hidden = !(isRegistered && isComposition);
-    warning.textContent = isRegistered && isComposition
-      ? "Composition taxpayers may have restrictions on collecting tax and issuing tax invoices. This app does not enforce composition-scheme rules; verify your obligations before using GST calculations or issuing documents."
-      : "";
+    warning.hidden = !isComposition && isRegistered;
+    if (!isRegistered) {
+      warning.hidden = false;
+      warning.textContent = "You have marked this business as not registered. The registration status is informational only: the current invoice and quotation forms still calculate GST according to each line item's selected rate. Review the applicable rules before issuing documents.";
+      warning.classList.add("tax-warning-neutral");
+    } else if (isComposition) {
+      warning.hidden = false;
+      warning.textContent = "Composition taxpayers may have restrictions on collecting tax and issuing tax invoices. This app does not enforce composition-scheme rules or prevent GST calculations. Verify your obligations before using it for a transaction.";
+      warning.classList.remove("tax-warning-neutral");
+    } else {
+      warning.hidden = true;
+      warning.textContent = "";
+      warning.classList.remove("tax-warning-neutral");
+    }
   }
+
   registered.addEventListener("change", updateRegistrationNotice);
   scheme.addEventListener("change", updateRegistrationNotice);
   updateRegistrationNotice();
 
+  document.getElementById("openBusinessSettings").addEventListener("click", () => showPage("Business Settings"));
+
   document.getElementById("taxSettingsForm").addEventListener("submit", event => {
     event.preventDefault();
+    const defaultGstRate = Number(document.getElementById("taxDefaultGstRate").value);
+    if (![0, 5, 12, 18, 28].includes(defaultGstRate)) {
+      alert("Please select one of the available GST rates.");
+      return;
+    }
     AppState.taxSettings = {
       gstRegistered: registered.value === "true",
       registrationType: registered.value === "true" ? scheme.value : "Regular",
-      defaultGstRate: Number(document.getElementById("taxDefaultGstRate").value),
+      defaultGstRate,
       requireHsn: document.getElementById("taxRequireHsn").value === "true"
     };
     saveApplicationData();
-    alert("Tax settings saved. They will apply to new invoice and quotation line items.");
+    alert("Tax settings saved. The default rate and HSN/SAC requirement will apply to new invoices and quotations. Existing documents are unchanged.");
     renderTaxSettingsPage(container);
   });
 
   document.getElementById("resetTaxSettings").addEventListener("click", () => {
-    if (!confirm("Reset Tax Settings to the default values? Existing invoices and quotations will not be changed.")) return;
+    if (!confirm("Reset Tax Settings to the defaults: Registered, Regular scheme, 18% default GST and optional HSN/SAC? Existing invoices and quotations will not be changed.")) return;
     AppState.taxSettings = { gstRegistered: true, registrationType: "Regular", defaultGstRate: 18, requireHsn: false };
     saveApplicationData();
     renderTaxSettingsPage(container);
+    alert("Tax settings have been reset to the defaults.");
   });
 }
-
 /* BUSINESS SETTINGS */
 
 function renderBusinessSettings(container) {
