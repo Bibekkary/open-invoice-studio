@@ -140,6 +140,7 @@ function showPage(pageName, title = pageName) {
     pageView.innerHTML = "";
     if (pageName === "Create Invoice") renderInvoiceForm(pageView);
     else if (pageName === "Invoices") renderInvoicesPage(pageView);
+    else if (pageName === "Products & Services") renderProductsPage(pageView);
     else if (pageName === "Payments") renderPaymentsPage(pageView);
     else if (pageName === "Expenses") renderExpensesPage(pageView);
     else if (pageName === "Reports") renderReportsPage(pageView);
@@ -304,6 +305,316 @@ function renderCustomers() {
   if (individualEl) individualEl.textContent = individuals;
 }
 
+
+/* PRODUCTS & SERVICES CATALOGUE */
+
+function renderProductsPage(container) {
+  const activeProducts = AppState.products.filter(product => product.active !== false);
+  const totalValue = AppState.products.reduce((sum, product) =>
+    sum + (Number(product.rate) || 0), 0
+  );
+
+  container.innerHTML = `
+    <div class="section-heading products-heading">
+      <div>
+        <h2>Products & Services</h2>
+        <p>Build a reusable catalogue and add saved items directly to your invoices.</p>
+      </div>
+      <button type="button" class="primary-button" id="addProductBtn">+ Add Product / Service</button>
+    </div>
+
+    <div class="products-summary-grid">
+      <article class="products-summary-card">
+        <span>Total Catalogue Items</span>
+        <strong>${AppState.products.length}</strong>
+        <small>Products and services saved</small>
+      </article>
+      <article class="products-summary-card">
+        <span>Active Items</span>
+        <strong>${activeProducts.length}</strong>
+        <small>Available when creating invoices</small>
+      </article>
+      <article class="products-summary-card">
+        <span>Inactive Items</span>
+        <strong>${AppState.products.length - activeProducts.length}</strong>
+        <small>Hidden from invoice item selection</small>
+      </article>
+    </div>
+
+    <section class="products-panel" id="productFormPanel" hidden>
+      <div class="products-panel-heading">
+        <div>
+          <h3 id="productFormTitle">Add Product / Service</h3>
+          <p>Save the standard details you use when preparing invoices.</p>
+        </div>
+        <button type="button" class="products-close-button" id="closeProductForm" aria-label="Close form">×</button>
+      </div>
+      <form id="productForm">
+        <input type="hidden" id="productId">
+        <div class="products-form-grid">
+          <label>Product / Service Name *
+            <input id="productName" type="text" maxlength="120" placeholder="e.g. Laptop, Web Design" required>
+          </label>
+          <label>SKU / Item Code
+            <input id="productSku" type="text" maxlength="50" placeholder="Optional internal code">
+          </label>
+          <label>Category
+            <input id="productCategory" type="text" maxlength="60" placeholder="e.g. Electronics, Consulting">
+          </label>
+          <label>HSN / SAC Code
+            <input id="productHsn" type="text" maxlength="20" placeholder="Applicable code">
+          </label>
+          <label>Unit
+            <input id="productUnit" type="text" maxlength="20" placeholder="e.g. pcs, hour, kg">
+          </label>
+          <label>Rate (₹) *
+            <input id="productRate" type="number" min="0" step="0.01" placeholder="0.00" required>
+          </label>
+          <label>GST Rate *
+            <select id="productGstRate" required>
+              <option value="0">0%</option>
+              <option value="5">5%</option>
+              <option value="12">12%</option>
+              <option value="18" selected>18%</option>
+              <option value="28">28%</option>
+            </select>
+          </label>
+          <label class="products-status-field">
+            <span>Catalogue Status</span>
+            <span class="products-checkbox-wrap">
+              <input id="productActive" type="checkbox" checked>
+              <span>Active — available on invoices</span>
+            </span>
+          </label>
+          <label class="products-description-field">Description
+            <textarea id="productDescription" rows="3" maxlength="500" placeholder="Optional details about this product or service"></textarea>
+          </label>
+        </div>
+        <div class="products-form-actions">
+          <button type="submit" class="primary-button" id="saveProductBtn">Save Product</button>
+          <button type="button" id="cancelProductForm">Cancel</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="products-panel">
+      <div class="products-panel-heading">
+        <div>
+          <h3>Your Catalogue</h3>
+          <p>Search, edit, activate or remove saved products and services.</p>
+        </div>
+        <span class="products-count" id="productsCount">${AppState.products.length} items</span>
+      </div>
+      <div class="products-toolbar">
+        <input type="search" id="productsSearch" placeholder="Search name, SKU, category or HSN/SAC..." aria-label="Search products and services">
+        <select id="productsStatusFilter" aria-label="Filter catalogue status">
+          <option value="All">All items</option>
+          <option value="Active">Active</option>
+          <option value="Inactive">Inactive</option>
+        </select>
+      </div>
+      <div class="table-container">
+        <table class="products-table">
+          <thead>
+            <tr>
+              <th>Product / Service</th>
+              <th>SKU</th>
+              <th>HSN / SAC</th>
+              <th>Rate</th>
+              <th>GST</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="productsTableBody"></tbody>
+        </table>
+      </div>
+      <div class="products-empty-state" id="productsEmptyState" hidden>
+        <div class="products-empty-icon">📦</div>
+        <strong id="productsEmptyTitle">Your catalogue is empty</strong>
+        <p id="productsEmptyText">Add your first product or service to reuse it on invoices.</p>
+        <button type="button" class="primary-button" id="emptyAddProductBtn">Add your first item</button>
+      </div>
+    </section>
+    <p class="products-footnote">Product details are stored locally in this browser. Updating or deleting a catalogue item does not rewrite previously saved invoices.</p>
+  `;
+
+  const formPanel = document.getElementById("productFormPanel");
+  const form = document.getElementById("productForm");
+  const tableBody = document.getElementById("productsTableBody");
+  const searchInput = document.getElementById("productsSearch");
+  const statusFilter = document.getElementById("productsStatusFilter");
+
+  function closeForm() {
+    form.reset();
+    document.getElementById("productId").value = "";
+    document.getElementById("productGstRate").value = "18";
+    document.getElementById("productActive").checked = true;
+    document.getElementById("productFormTitle").textContent = "Add Product / Service";
+    document.getElementById("saveProductBtn").textContent = "Save Product";
+    formPanel.hidden = true;
+  }
+
+  function openForm(product = null) {
+    form.reset();
+    document.getElementById("productId").value = product?.id || "";
+    document.getElementById("productName").value = product?.name || "";
+    document.getElementById("productSku").value = product?.sku || "";
+    document.getElementById("productCategory").value = product?.category || "";
+    document.getElementById("productHsn").value = product?.hsn || "";
+    document.getElementById("productUnit").value = product?.unit || "";
+    document.getElementById("productRate").value = product ? Number(product.rate || 0) : "";
+    document.getElementById("productGstRate").value = String(product?.gstRate ?? 18);
+    document.getElementById("productActive").checked = product ? product.active !== false : true;
+    document.getElementById("productDescription").value = product?.description || "";
+    document.getElementById("productFormTitle").textContent = product ? "Edit Product / Service" : "Add Product / Service";
+    document.getElementById("saveProductBtn").textContent = product ? "Update Product" : "Save Product";
+    formPanel.hidden = false;
+    formPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("productName").focus();
+  }
+
+  function renderRows() {
+    const term = searchInput.value.trim().toLocaleLowerCase();
+    const selectedStatus = statusFilter.value;
+    const filtered = AppState.products.filter(product => {
+      const active = product.active !== false;
+      const matchesStatus = selectedStatus === "All" ||
+        (selectedStatus === "Active" && active) ||
+        (selectedStatus === "Inactive" && !active);
+      const searchable = [
+        product.name, product.sku, product.category, product.hsn,
+        product.description, product.unit
+      ].join(" ").toLocaleLowerCase();
+      return matchesStatus && searchable.includes(term);
+    });
+
+    document.getElementById("productsCount").textContent =
+      `${filtered.length} of ${AppState.products.length} item${AppState.products.length === 1 ? "" : "s"}`;
+
+    if (!filtered.length) {
+      tableBody.innerHTML = "";
+      document.getElementById("productsEmptyState").hidden = false;
+      const hasCatalogue = AppState.products.length > 0;
+      document.getElementById("productsEmptyTitle").textContent =
+        hasCatalogue ? "No matching items found" : "Your catalogue is empty";
+      document.getElementById("productsEmptyText").textContent =
+        hasCatalogue ? "Try another search term or change the status filter." :
+        "Add your first product or service to reuse it on invoices.";
+      document.getElementById("emptyAddProductBtn").hidden = hasCatalogue;
+      return;
+    }
+
+    document.getElementById("productsEmptyState").hidden = true;
+    tableBody.innerHTML = filtered.map(product => {
+      const active = product.active !== false;
+      return `<tr>
+        <td>
+          <div class="products-item-name">${escapeHTML(product.name)}</div>
+          <small class="products-item-meta">${escapeHTML(product.category || product.unit || "—")}</small>
+        </td>
+        <td>${escapeHTML(product.sku || "—")}</td>
+        <td>${escapeHTML(product.hsn || "—")}</td>
+        <td class="products-rate">${CurrencyManager.format(product.rate)}</td>
+        <td>${Number(product.gstRate) || 0}%</td>
+        <td><span class="products-status ${active ? "is-active" : "is-inactive"}">${active ? "Active" : "Inactive"}</span></td>
+        <td>
+          <div class="products-row-actions">
+            <button type="button" data-edit-product="${escapeHTML(product.id)}">Edit</button>
+            <button type="button" data-toggle-product="${escapeHTML(product.id)}">${active ? "Deactivate" : "Activate"}</button>
+            <button type="button" class="products-delete-button" data-delete-product="${escapeHTML(product.id)}">Delete</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join("");
+  }
+
+  document.getElementById("addProductBtn").addEventListener("click", () => openForm());
+  document.getElementById("emptyAddProductBtn").addEventListener("click", () => openForm());
+  document.getElementById("closeProductForm").addEventListener("click", closeForm);
+  document.getElementById("cancelProductForm").addEventListener("click", closeForm);
+  searchInput.addEventListener("input", renderRows);
+  statusFilter.addEventListener("change", renderRows);
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const id = document.getElementById("productId").value;
+    const name = document.getElementById("productName").value.trim();
+    const sku = document.getElementById("productSku").value.trim();
+    const rate = Number(document.getElementById("productRate").value);
+    const gstRate = Number(document.getElementById("productGstRate").value);
+
+    if (!name) return alert("Enter a product or service name.");
+    if (!Number.isFinite(rate) || rate < 0) return alert("Enter a valid rate of zero or more.");
+    if (![0, 5, 12, 18, 28].includes(gstRate)) return alert("Select a valid GST rate.");
+
+    const duplicateSku = sku && AppState.products.some(product =>
+      product.id !== id && String(product.sku || "").trim().toLowerCase() === sku.toLowerCase()
+    );
+    if (duplicateSku && !confirm("Another catalogue item uses this SKU / item code. Save it anyway?")) return;
+
+    const existing = AppState.products.find(product => product.id === id);
+    const product = {
+      id: id || makeId(),
+      name,
+      sku,
+      category: document.getElementById("productCategory").value.trim(),
+      hsn: document.getElementById("productHsn").value.trim(),
+      unit: document.getElementById("productUnit").value.trim(),
+      rate: Math.round(rate * 100) / 100,
+      gstRate,
+      active: document.getElementById("productActive").checked,
+      description: document.getElementById("productDescription").value.trim(),
+      createdAt: existing?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+
+    if (existing) {
+      AppState.products = AppState.products.map(item => item.id === id ? product : item);
+    } else {
+      AppState.products.unshift(product);
+    }
+
+    saveApplicationData();
+    closeForm();
+    renderRows();
+    alert(existing ? "Product / service updated successfully." : "Product / service saved successfully.");
+  });
+
+  tableBody.addEventListener("click", event => {
+    const editButton = event.target.closest("[data-edit-product]");
+    const toggleButton = event.target.closest("[data-toggle-product]");
+    const deleteButton = event.target.closest("[data-delete-product]");
+
+    if (editButton) {
+      const product = AppState.products.find(item => item.id === editButton.dataset.editProduct);
+      if (product) openForm(product);
+      return;
+    }
+
+    if (toggleButton) {
+      const product = AppState.products.find(item => item.id === toggleButton.dataset.toggleProduct);
+      if (!product) return;
+      product.active = product.active === false;
+      product.updatedAt = new Date().toISOString();
+      saveApplicationData();
+      renderRows();
+      return;
+    }
+
+    if (deleteButton) {
+      const product = AppState.products.find(item => item.id === deleteButton.dataset.deleteProduct);
+      if (!product) return;
+      if (!confirm(`Delete "${product.name}" from your catalogue? Previously saved invoices will not be changed.`)) return;
+      AppState.products = AppState.products.filter(item => item.id !== product.id);
+      saveApplicationData();
+      renderRows();
+    }
+  });
+
+  renderRows();
+}
+
 /* GST INVOICE CREATION */
 
 const INDIAN_STATES = [
@@ -353,8 +664,28 @@ function renderInvoiceForm(container) {
 
   addInvoiceItemRow();
   document.getElementById("addInvoiceItemBtn").addEventListener("click", addInvoiceItemRow);
-  document.getElementById("invoiceItemsBody").addEventListener("input", updateInvoiceTotals);
-  document.getElementById("invoiceItemsBody").addEventListener("change", updateInvoiceTotals);
+  document.getElementById("invoiceItemsBody").addEventListener("input", event => {
+    if (event.target.matches(".item-description, .item-hsn, .item-rate, .item-gst")) {
+      event.target.closest("tr").dataset.productId = "";
+    }
+    updateInvoiceTotals();
+  });
+  document.getElementById("invoiceItemsBody").addEventListener("change", event => {
+    if (event.target.matches(".item-product-select")) {
+      const row = event.target.closest("tr");
+      const product = AppState.products.find(item => item.id === event.target.value && item.active !== false);
+      row.dataset.productId = product ? product.id : "";
+      if (product) {
+        row.querySelector(".item-description").value = product.name;
+        row.querySelector(".item-hsn").value = product.hsn || "";
+        row.querySelector(".item-rate").value = Number(product.rate || 0).toFixed(2);
+        row.querySelector(".item-gst").value = String(product.gstRate ?? 18);
+      }
+      updateInvoiceTotals();
+    } else {
+      updateInvoiceTotals();
+    }
+  });
   document.getElementById("invoiceItemsBody").addEventListener("click", event => {
     const remove = event.target.closest("[data-remove-item]");
     if (remove) {
@@ -376,8 +707,18 @@ function addInvoiceItemRow() {
   const tbody = document.getElementById("invoiceItemsBody");
   if (!tbody) return;
   const row = document.createElement("tr");
+  const selectableProducts = AppState.products
+    .filter(product => product.active !== false)
+    .map(product => `<option value="${escapeHTML(product.id)}">${escapeHTML(product.name)}${product.sku ? " · " + escapeHTML(product.sku) : ""}</option>`)
+    .join("");
   row.innerHTML = `
-    <td><input type="text" class="item-description" placeholder="Item / service" required></td>
+    <td>
+      <select class="item-product-select" aria-label="Choose saved product or service">
+        <option value="">Select saved item (optional)</option>
+        ${selectableProducts}
+      </select>
+      <input type="text" class="item-description" placeholder="Item / service" required>
+    </td>
     <td><input type="text" class="item-hsn" placeholder="HSN/SAC" maxlength="20"></td>
     <td><input type="number" class="item-quantity" min="0.01" step="0.01" value="1" required></td>
     <td><input type="number" class="item-rate" min="0" step="0.01" value="0" required></td>
@@ -397,6 +738,7 @@ function getInvoiceLines() {
     return {
       description: row.querySelector(".item-description").value.trim(),
       hsn: row.querySelector(".item-hsn").value.trim(),
+      productId: row.dataset.productId || "",
       quantity, rate, gstRate, taxable,
       tax: taxable * gstRate / 100,
       total: taxable * (1 + gstRate / 100)
@@ -1557,7 +1899,7 @@ function renderHelpSupportPage(container) {
         "category": "Products & Services",
         "icon": "📦",
         "title": "Can I manage a saved product or service catalogue?",
-        "answer": "The Products & Services item is visible in the sidebar, but catalogue management is not implemented in the current version. Invoice line items are entered directly in the invoice form. Do not assume that products entered elsewhere are saved to a catalogue."
+        "answer": "Open Products & Services and choose Add Product / Service. Enter its name, optional SKU, category, HSN/SAC, unit, rate and GST rate, then save it. Active catalogue items can be selected in the invoice item row to fill in the description, HSN/SAC, rate and GST rate."
     },
     {
         "category": "Quotations",
