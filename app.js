@@ -20,6 +20,7 @@ const AppState = {
   expenses: [],
   quotations: [],
   editingQuotationId: null,
+  editingInvoiceId: null,
   business: { name: "", gstin: "", phone: "", email: "", address: "", state: "", logo: "", bankAccountName: "", bankName: "", accountNumber: "", ifsc: "", upiId: "" },
   editingCustomerId: null
 };
@@ -669,7 +670,7 @@ function renderInvoiceForm(container) {
   ).join("");
 
   container.innerHTML = `
-    <div class="section-heading"><h2>Create GST Invoice</h2><p>Enter invoice details and items. GST is calculated from the selected states.</p></div>
+    <div class="section-heading"><h2>${AppState.editingInvoiceId ? "Edit GST Invoice" : "Create GST Invoice"}</h2><p>Enter invoice details and items. GST is calculated from the selected states.</p></div>
     <form id="invoiceForm">
       <div class="invoice-form-grid">
         <div><label for="invoiceNumber">Invoice Number</label><input id="invoiceNumber" value="${escapeHTML(nextInvoiceNumber())}" required></div>
@@ -689,7 +690,7 @@ function renderInvoiceForm(container) {
       </div>
       <div class="invoice-totals" id="invoiceTotals" aria-live="polite"></div>
       <div class="content-section"><label for="invoiceNotes">Notes</label><textarea id="invoiceNotes" rows="3" maxlength="2000" placeholder="Payment terms or additional notes"></textarea></div>
-      <div class="invoice-actions"><button type="submit" class="primary-button">Save Invoice</button><button type="button" id="cancelInvoiceBtn">Cancel</button></div>
+      <div class="invoice-actions"><button type="submit" class="primary-button">${AppState.editingInvoiceId ? "Update Invoice" : "Save Invoice"}</button><button type="button" id="cancelInvoiceBtn">Cancel</button></div>
     </form>`;
 
   addInvoiceItemRow();
@@ -728,9 +729,40 @@ function renderInvoiceForm(container) {
   document.getElementById("sellerState").addEventListener("change", updateInvoiceTotals);
   document.getElementById("buyerState").addEventListener("change", updateInvoiceTotals);
   document.getElementById("invoiceForm").addEventListener("submit", saveInvoiceFromForm);
-  document.getElementById("cancelInvoiceBtn").addEventListener("click", (event) => {
-    event.preventDefault();
-});  updateInvoiceTotals();
+  document.getElementById("cancelInvoiceBtn").addEventListener("click", () => {
+    AppState.editingInvoiceId = null;
+    showPage("Invoices");
+  });
+
+  if (AppState.editingInvoiceId) {
+    const existing = AppState.invoices.find(item => item.id === AppState.editingInvoiceId);
+    if (existing) {
+      document.getElementById("invoiceNumber").value = existing.number || "";
+      document.getElementById("invoiceDate").value = existing.date || today;
+      document.getElementById("invoiceDueDate").value = existing.dueDate || "";
+      document.getElementById("invoiceCustomer").value = existing.customerId || "";
+      document.getElementById("sellerState").value = existing.sellerState || AppState.business.state || "";
+      document.getElementById("buyerState").value = existing.buyerState || "";
+      document.getElementById("invoiceNotes").value = existing.notes || "";
+      const body = document.getElementById("invoiceItemsBody");
+      body.innerHTML = "";
+      (existing.lines || []).forEach(line => {
+        addInvoiceItemRow();
+        const row = body.lastElementChild;
+        row.dataset.productId = line.productId || "";
+        row.querySelector(".item-description").value = line.description || "";
+        row.querySelector(".item-hsn").value = line.hsn || "";
+        row.querySelector(".item-quantity").value = Number(line.quantity ?? 1);
+        row.querySelector(".item-rate").value = Number(line.rate ?? 0);
+        row.querySelector(".item-gst").value = String(line.gstRate ?? 18);
+        if (row.querySelector(".item-product-select")) {
+          row.querySelector(".item-product-select").value = line.productId || "";
+        }
+      });
+      if (!existing.lines || !existing.lines.length) addInvoiceItemRow();
+    }
+  }
+  updateInvoiceTotals();
 }
 
 function addInvoiceItemRow() {
@@ -833,8 +865,14 @@ function saveInvoiceFromForm(event) {
   }
 
   const totals = calculateInvoiceTotals(lines, sellerState, buyerState);
+  const editingId = AppState.editingInvoiceId;
+  const existingInvoice = editingId
+    ? AppState.invoices.find(item => item.id === editingId)
+    : null;
+
   const invoice = {
-    id: makeId(),
+    ...(existingInvoice || {}),
+    id: existingInvoice ? existingInvoice.id : makeId(),
     number: document.getElementById("invoiceNumber").value.trim(),
     date: document.getElementById("invoiceDate").value,
     dueDate: document.getElementById("invoiceDueDate").value,
@@ -842,22 +880,33 @@ function saveInvoiceFromForm(event) {
     customerName: customer.name,
     customerGSTIN: customer.taxId || "",
     customerAddress: customer.address || "",
-    sellerBusiness: { ...AppState.business },
+    sellerBusiness: existingInvoice?.sellerBusiness || { ...AppState.business },
     sellerState, buyerState, lines, ...totals,
-    paid: 0,
+    paid: Number(existingInvoice?.paid || 0),
     notes: document.getElementById("invoiceNotes").value.trim(),
-    createdAt: new Date().toISOString()
+    createdAt: existingInvoice?.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString()
   };
 
   if (!invoice.number) return alert("Please enter an invoice number.");
-  if (AppState.invoices.some(item => item.number.toLowerCase() === invoice.number.toLowerCase())) {
+  if (AppState.invoices.some(item =>
+    item.id !== editingId &&
+    String(item.number || "").toLowerCase() === invoice.number.toLowerCase()
+  )) {
     return alert("That invoice number already exists. Choose a different number.");
   }
 
-  AppState.invoices.unshift(invoice);
+  if (existingInvoice) {
+    const index = AppState.invoices.findIndex(item => item.id === editingId);
+    AppState.invoices[index] = invoice;
+  } else {
+    AppState.invoices.unshift(invoice);
+  }
+
+  AppState.editingInvoiceId = null;
   saveApplicationData();
   updateDashboard();
-  alert("Invoice saved successfully.");
+  alert(existingInvoice ? "Invoice updated successfully." : "Invoice saved successfully.");
   showPage("Invoices");
 }
 
@@ -957,8 +1006,36 @@ renderInvoiceRows();
 
 
   tbody.addEventListener("click", event => {
-    const button = event.target.closest("[data-view-invoice]");
-    if (button) printInvoice(button.dataset.viewInvoice);
+    const viewButton = event.target.closest("[data-view-invoice]");
+    if (viewButton) {
+      printInvoice(viewButton.dataset.viewInvoice);
+      return;
+    }
+
+    const editButton = event.target.closest("[data-edit-invoice]");
+    if (editButton) {
+      const invoice = AppState.invoices.find(item => item.id === editButton.dataset.editInvoice);
+      if (!invoice) return alert("This invoice could not be found.");
+      AppState.editingInvoiceId = invoice.id;
+      showPage("Create Invoice");
+      return;
+    }
+
+    const deleteButton = event.target.closest("[data-delete-invoice]");
+    if (deleteButton) {
+      const invoice = AppState.invoices.find(item => item.id === deleteButton.dataset.deleteInvoice);
+      if (!invoice) return alert("This invoice could not be found.");
+
+      const confirmed = window.confirm(
+        `Delete invoice ${invoice.number || ""}? This action cannot be undone.`
+      );
+      if (!confirmed) return;
+
+      AppState.invoices = AppState.invoices.filter(item => item.id !== invoice.id);
+      saveApplicationData();
+      updateDashboard();
+      renderInvoicesPage(container);
+    }
   });
 }
 
