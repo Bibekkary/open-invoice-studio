@@ -4361,3 +4361,33 @@ table:has(#recentInvoices) th {
     margin: 3px 4px 3px 0;
   }
 }
+
+
+/* =========================================
+   CUSTOMER FORM - SAVE & CANCEL BUTTONS
+   ========================================= */
+
+#customerForm button,
+#customerForm .btn {
+    min-height: 48px;
+    padding: 12px 22px;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Cancel button */
+#customerForm button[type="button"] {
+    background: #ffffff;
+    color: #475569;
+    border: 1px solid #dbe2e8;
+    margin-left: 8px;
+    transition: all 0.2s ease;
+}
+
+#customerForm button[type="button"]:hover {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+    color: #1e293b;
+}
