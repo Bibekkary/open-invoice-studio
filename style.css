@@ -3906,7 +3906,17 @@ table:has(#recentInvoices) th {
 
 .products-form-actions button,
 .products-heading > button {
-  min-height: 39px;
+  min-height: 42px;
+}
+
+/* Keep the Add Product / Service button compact without changing other buttons. */
+.products-heading > button {
+  width: auto;
+  min-height: 44px;
+  padding: 11px 18px;
+  font-size: 13px;
+  line-height: 1.3;
+  border-radius: 9px;
 }
 
 .products-toolbar {
@@ -4093,5 +4103,79 @@ table:has(#recentInvoices) th {
 
   .products-form-actions button {
     width: 100%;
+  }
+}
+
+
+/* =========================================================
+   PRODUCTS & SERVICES — BUTTON AND SUMMARY CARD POLISH
+   ========================================================= */
+
+/* Keep this page's primary action compact; other buttons stay unchanged. */
+.products-heading > button {
+  width: auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: 9px 15px;
+  font-size: 12px;
+  line-height: 1.25;
+  border-radius: 9px;
+  flex: 0 0 auto;
+}
+
+/* Match the subtle hover treatment used by Payments, Expenses and Reports. */
+.products-summary-card {
+  transition: border-color 0.18s ease, box-shadow 0.18s ease,
+              transform 0.18s ease;
+}
+
+.products-summary-card:hover {
+  border-color: #d4e5dc;
+  box-shadow: 0 5px 18px rgba(25, 40, 55, 0.06);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .products-summary-card {
+    transition: none;
+  }
+
+  .products-summary-card:hover {
+    transform: none;
+  }
+}
+
+/* Products & Services — style the Cancel action beside Update Product. */
+.products-form-actions button:last-child {
+  min-height: 42px;
+  padding: 10px 18px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #ffffff;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease,
+              color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.products-form-actions button:last-child:hover {
+  background: #f3f8f5;
+  border-color: #c9ded3;
+  color: var(--primary);
+  box-shadow: 0 2px 8px rgba(25, 40, 55, 0.05);
+}
+
+.products-form-actions button:last-child:focus-visible {
+  outline: 3px solid rgba(22, 118, 83, 0.14);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .products-form-actions button:last-child {
+    transition: none;
   }
 }
