@@ -1,4 +1,4 @@
-# open-invoice-studio
+# Open-invoice-studio
 
 A free, browser-based invoicing and small-business record-keeping
 application. Open Invoice Studio helps you manage customers, create
