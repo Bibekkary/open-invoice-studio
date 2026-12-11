@@ -1568,7 +1568,7 @@ function renderReportsPage(container) {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
   }
 
@@ -2569,7 +2569,7 @@ function renderHelpSupportPage(container) {
         "category": "Data & privacy",
         "icon": "🗂️",
         "title": "Does the app automatically back up my records online?",
-        "answer": "No cloud backup or cross-device synchronisation is provided by the current local-storage setup. Print or save important invoices and receipts separately, and retain your own business records in a secure location."
+        "answer": "The app does not back up data to the cloud automatically. You can manually export a full JSON backup from Help & Support → Data Backup & Restore and later import that file in the same app. Keep the backup file somewhere safe, preferably separate from the device. Print or save important invoices and receipts separately as well."
     },
     {
         "category": "Data & privacy",
@@ -2626,6 +2626,29 @@ function renderHelpSupportPage(container) {
       <button type="button" class="help-quick-card" data-help-category="Data & privacy"><span>🔒</span><strong>Data &amp; Privacy</strong><small>Understand local data storage</small></button>
     </section>
 
+    <section class="data-backup-panel" aria-labelledby="dataBackupHeading">
+      <div class="data-backup-heading">
+        <div class="data-backup-icon" aria-hidden="true">↕</div>
+        <div>
+          <span class="help-eyebrow">DATA PROTECTION</span>
+          <h3 id="dataBackupHeading">Data Backup &amp; Restore</h3>
+          <p>Save a copy of your business records or restore them from a backup file.</p>
+        </div>
+      </div>
+      <div class="data-backup-warning" role="note">
+        <strong>Keep your backup somewhere safe.</strong>
+        <span>Backups include customer, invoice, quotation, payment, expense, product, business and tax-setting data. Your logo and UPI QR image are included when saved in Business Settings. The backup file may contain confidential business and customer information.</span>
+      </div>
+      <div class="data-backup-summary" id="dataBackupSummary" aria-live="polite"></div>
+      <div class="data-backup-actions">
+        <button type="button" class="primary-button" id="exportDataBackup">↓ Export Backup</button>
+        <button type="button" class="secondary-button" id="chooseDataBackup">↑ Restore from Backup</button>
+        <input type="file" id="dataBackupFile" accept=".json,application/json" hidden>
+      </div>
+      <p class="data-backup-footnote">Export regularly, especially before clearing browser data or moving to another device. Restoring replaces the records currently stored in this browser with the contents of the selected backup.</p>
+      <div class="data-backup-status" id="dataBackupStatus" role="status" aria-live="polite"></div>
+    </section>
+
     <section class="help-articles-section">
       <div class="help-section-heading">
         <div><h3>Browse help articles</h3><p>Choose a topic or search for an answer.</p></div>
@@ -2655,6 +2678,153 @@ function renderHelpSupportPage(container) {
       <button type="button" class="help-feedback-button" id="copyHelpFeedback">Copy feedback template</button>
     </section>
   `;
+
+  const backupKeys = ["currency", "invoices", "customers", "products", "expenses", "quotations", "business", "taxSettings"];
+  const backupSummary = document.getElementById("dataBackupSummary");
+  const backupStatus = document.getElementById("dataBackupStatus");
+  const backupFileInput = document.getElementById("dataBackupFile");
+
+  function getCurrentBackupData() {
+    return {
+      currency: AppState.currency,
+      invoices: AppState.invoices,
+      customers: AppState.customers,
+      products: AppState.products,
+      expenses: AppState.expenses,
+      quotations: AppState.quotations,
+      business: AppState.business,
+      taxSettings: AppState.taxSettings
+    };
+  }
+
+  function updateBackupSummary() {
+    backupSummary.innerHTML = `
+      <div><strong>${AppState.invoices.length}</strong><span>Invoices</span></div>
+      <div><strong>${AppState.quotations.length}</strong><span>Quotations</span></div>
+      <div><strong>${AppState.customers.length}</strong><span>Customers</span></div>
+      <div><strong>${AppState.products.length}</strong><span>Products &amp; services</span></div>
+      <div><strong>${AppState.expenses.length}</strong><span>Expenses</span></div>`;
+  }
+
+  updateBackupSummary();
+
+  document.getElementById("exportDataBackup").addEventListener("click", () => {
+    try {
+      const backup = {
+        format: "open-invoice-studio-backup",
+        backupVersion: 1,
+        app: APP_CONFIG.name,
+        appVersion: APP_CONFIG.version,
+        exportedAt: new Date().toISOString(),
+        data: getCurrentBackupData()
+      };
+      const json = JSON.stringify(backup, null, 2);
+      const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const date = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `open-invoice-studio-backup-${date}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      backupStatus.textContent = "Backup exported. Store the downloaded JSON file somewhere safe.";
+      backupStatus.className = "data-backup-status is-success";
+    } catch (error) {
+      console.error("Backup export failed:", error);
+      backupStatus.textContent = "The backup could not be exported. Please try again.";
+      backupStatus.className = "data-backup-status is-error";
+    }
+  });
+
+  document.getElementById("chooseDataBackup").addEventListener("click", () => {
+    backupFileInput.click();
+  });
+
+  backupFileInput.addEventListener("change", async () => {
+    const file = backupFileInput.files && backupFileInput.files[0];
+    if (!file) return;
+    backupStatus.textContent = "";
+    backupStatus.className = "data-backup-status";
+
+    if (file.size > 50 * 1024 * 1024) {
+      backupStatus.textContent = "This file is larger than 50 MB and cannot be imported.";
+      backupStatus.className = "data-backup-status is-error";
+      backupFileInput.value = "";
+      return;
+    }
+
+    try {
+      const backup = JSON.parse(await file.text());
+      const data = backup && backup.data;
+      const validFormat = backup && backup.format === "open-invoice-studio-backup" && backup.backupVersion === 1;
+      const validData = data &&
+        typeof data.currency === "string" &&
+        Array.isArray(data.invoices) &&
+        Array.isArray(data.customers) &&
+        Array.isArray(data.products) &&
+        Array.isArray(data.expenses) &&
+        Array.isArray(data.quotations) &&
+        data.business && typeof data.business === "object" && !Array.isArray(data.business) &&
+        data.taxSettings && typeof data.taxSettings === "object" && !Array.isArray(data.taxSettings);
+
+      if (!validFormat || !validData) {
+        throw new Error("This does not appear to be a valid Open Invoice Studio backup file.");
+      }
+
+      const recordCount = data.invoices.length + data.quotations.length + data.customers.length + data.products.length + data.expenses.length;
+      const backupDate = backup.exportedAt ? new Date(backup.exportedAt) : null;
+      const dateLabel = backupDate && !Number.isNaN(backupDate.getTime()) ? backupDate.toLocaleString() : "an unknown date";
+      const approved = confirm(
+        `Restore this Open Invoice Studio backup from ${dateLabel}?\n\n` +
+        `${data.invoices.length} invoices, ${data.quotations.length} quotations, ${data.customers.length} customers, ${data.products.length} products/services and ${data.expenses.length} expenses will be imported.\n\n` +
+        `This will REPLACE the ${recordCount ? "current records and settings" : "current settings"} in this browser. Export a backup of your current data first if you may need it. This action cannot be undone.`
+      );
+      if (!approved) {
+        backupStatus.textContent = "Restore cancelled. Your current data has not been changed.";
+        backupStatus.className = "data-backup-status";
+        return;
+      }
+
+      const previousValues = {};
+      backupKeys.forEach(key => {
+        previousValues[key] = localStorage.getItem(APP_CONFIG.storagePrefix + key);
+      });
+
+      try {
+        backupKeys.forEach(key => {
+          localStorage.setItem(APP_CONFIG.storagePrefix + key, JSON.stringify(data[key]));
+        });
+      } catch (storageError) {
+        backupKeys.forEach(key => {
+          try { localStorage.removeItem(APP_CONFIG.storagePrefix + key); }
+          catch (rollbackError) { console.error("Backup restore cleanup failed:", rollbackError); }
+        });
+        backupKeys.forEach(key => {
+          try {
+            if (previousValues[key] !== null) localStorage.setItem(APP_CONFIG.storagePrefix + key, previousValues[key]);
+          } catch (rollbackError) {
+            console.error("Backup restore rollback failed:", rollbackError);
+          }
+        });
+        throw new Error("Your browser could not store this backup. No data was intentionally replaced. Check available browser storage space and try again.");
+      }
+
+      loadApplicationData();
+      updateDashboard();
+      backupStatus.textContent = "Backup restored successfully. Your business records have been updated in this browser.";
+      backupStatus.className = "data-backup-status is-success";
+      updateBackupSummary();
+      alert("Backup restored successfully.");
+    } catch (error) {
+      console.error("Backup import failed:", error);
+      backupStatus.textContent = error.message || "The selected file could not be restored.";
+      backupStatus.className = "data-backup-status is-error";
+    } finally {
+      backupFileInput.value = "";
+    }
+  });
 
   const searchInput = document.getElementById("helpSearchInput");
   const articleList = document.getElementById("helpArticleList");
