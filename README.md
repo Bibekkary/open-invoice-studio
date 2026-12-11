@@ -1,5 +1,7 @@
 # Open-invoice-studio
 
+![Open Invoice Studio Dashboard](assets/Screenshot%20(246).png)
+
 A free, browser-based invoicing and small-business record-keeping
 application. Open Invoice Studio helps you manage customers, create
 GST-style invoices and quotations, record payments and expenses, and
