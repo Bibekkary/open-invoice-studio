@@ -2167,8 +2167,13 @@ textarea:focus-visible {
 }
 
 @media print {
+  .sidebar,
+  .topbar,
+  .main-footer,
   .reports-actions,
-  .reports-filter-panel { display: none !important; }
+  .reports-filter-panel,
+  .table-scroll-hint { display: none !important; }
+  .main-content { margin-left: 0; padding: 0; }
   .reports-summary-card,
   .reports-panel { break-inside: avoid; box-shadow: none; }
 }

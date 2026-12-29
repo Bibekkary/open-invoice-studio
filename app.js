@@ -162,6 +162,12 @@ function customerSelectOptions(selectedId = "", fallbackName = "") {
 
 function startNewInvoice() {
   AppState.editingInvoiceId = null;
+  if (!AppState.customers.length) {
+    alert("Please add a customer before creating an invoice.");
+    showPage("Customers");
+    openCustomerForm();
+    return;
+  }
   showPage("Create Invoice");
 }
 
@@ -301,7 +307,10 @@ function initialiseSidebarNavigation() {
     const text = button.textContent.toLowerCase();
     button.addEventListener("click", () => {
       if (text.includes("invoice")) startNewInvoice();
-      else if (text.includes("customer")) showPage("Customers");
+      else if (text.includes("customer")) {
+        showPage("Customers");
+        openCustomerForm();
+      }
       else if (text.includes("quotation")) showPage("Quotations");
       else if (text.includes("payment")) showPage("Payments");
     });
@@ -665,6 +674,7 @@ function renderProductsPage(container) {
 
     if (!name) return alert("Enter a product or service name.");
     if (!Number.isFinite(rate) || rate < 0) return alert("Enter a valid rate of zero or more.");
+    if (rate > 999999999.99) return alert("Enter a rate of 999,999,999.99 or less.");
     if (![0, 5, 12, 18, 28].includes(gstRate)) return alert("Select a valid GST rate.");
 
     const duplicateSku = sku && AppState.products.some(product =>
@@ -695,9 +705,8 @@ function renderProductsPage(container) {
     }
 
     saveApplicationData();
-    closeForm();
-    renderRows();
     alert(existing ? "Product / service updated successfully." : "Product / service saved successfully.");
+    renderProductsPage(container);
   });
 
   tableBody.addEventListener("click", event => {
@@ -717,7 +726,7 @@ function renderProductsPage(container) {
       product.active = product.active === false;
       product.updatedAt = new Date().toISOString();
       saveApplicationData();
-      renderRows();
+      renderProductsPage(container);
       return;
     }
 
@@ -727,7 +736,7 @@ function renderProductsPage(container) {
       if (!confirm(`Delete "${product.name}" from your catalogue? Previously saved invoices will not be changed.`)) return;
       AppState.products = AppState.products.filter(item => item.id !== product.id);
       saveApplicationData();
-      renderRows();
+      renderProductsPage(container);
     }
   });
 
@@ -994,6 +1003,9 @@ function saveInvoiceFromForm(event) {
   if (!lines.length || lines.some(line => !line.description || line.quantity <= 0)) {
     return alert("Enter a description and valid quantity for every item.");
   }
+  if (lines.some(line => line.rate > 999999999.99 || line.quantity > 999999999.99)) {
+    return alert("Enter a quantity and rate of 999,999,999.99 or less.");
+  }
   if (AppState.taxSettings?.requireHsn && lines.some(line => !line.hsn)) {
     return alert("HSN/SAC is required by your Tax Settings. Enter it for every invoice item.");
   }
@@ -1163,8 +1175,11 @@ renderInvoiceRows();
       const invoice = AppState.invoices.find(item => item.id === deleteButton.dataset.deleteInvoice);
       if (!invoice) return alert("This invoice could not be found.");
 
+      const paymentNote = roundMoney(invoice.paid) > 0
+        ? " This invoice has recorded payments, and those payment records will also be removed."
+        : "";
       const confirmed = window.confirm(
-        `Delete invoice ${invoice.number || ""}? This action cannot be undone.`
+        `Delete invoice ${invoice.number || ""}? This action cannot be undone.${paymentNote}`
       );
       if (!confirmed) return;
 
@@ -1415,6 +1430,7 @@ function renderQuotationsPage(container) {
     if (!sellerState || !buyerState) return alert("Please select both business and customer states.");
     if (AppState.taxSettings?.requireHsn && lines.some(line => !line.hsn)) return alert("HSN/SAC is required by your Tax Settings. Enter it for every quotation item.");
     if (!lines.length || lines.some(line => !line.description || !Number.isFinite(line.quantity) || line.quantity <= 0 || !Number.isFinite(line.rate) || line.rate < 0)) return alert("Enter a description, positive quantity and valid rate for every item.");
+    if (lines.some(line => line.rate > 999999999.99 || line.quantity > 999999999.99)) return alert("Enter a quantity and rate of 999,999,999.99 or less.");
     if (!number) return alert("Please enter a quotation number.");
     if (!date) return alert("Please select the quotation date.");
     if (validUntil && validUntil < date) return alert("The validity date cannot be earlier than the quotation date.");
@@ -1561,6 +1577,7 @@ function renderExpensesPage(container) {
     event.preventDefault();
     const amount = Number(document.getElementById("expenseAmount").value);
     if (!Number.isFinite(amount) || amount <= 0) return alert("Enter an expense amount greater than zero.");
+    if (amount > 999999999.99) return alert("Enter an expense amount of 999,999,999.99 or less.");
     const expense = {
       id: makeId(),
       date: document.getElementById("expenseDate").value,
@@ -1809,7 +1826,7 @@ function renderPaymentsPage(container) {
   invoiceSelect?.addEventListener("change", () => {
     const invoice = AppState.invoices.find(item => item.id === invoiceSelect.value);
     const due = invoice ? getInvoiceDue(invoice) : 0;
-    amountInput.max = due ? due.toFixed(2) : "";
+    amountInput.removeAttribute("max");
     dueHint.textContent = invoice ? `Outstanding balance for ${invoice.number}: ${CurrencyManager.format(due)}` : "Select an invoice to see its outstanding balance.";
   });
 
@@ -1847,10 +1864,43 @@ function renderPaymentsPage(container) {
   addTableScrollHints(container);
 }
 
-function generateReceiptNumber() {
-  const existingCount = AppState.invoices.reduce((count, invoice) => count + (Array.isArray(invoice.payments) ? invoice.payments.length : 0), 0);
+function syncReceiptSequence() {
   const year = new Date().getFullYear();
-  return `OIS-RCP-${year}-${String(existingCount + 1).padStart(4, "0")}`;
+  const pattern = new RegExp(`^OIS-RCP-${year}-(\\d+)$`, "i");
+  let highest = Number(StorageManager.load("receiptSequence", 0)) || 0;
+  AppState.invoices.forEach(invoice => {
+    (Array.isArray(invoice.payments) ? invoice.payments : []).forEach(payment => {
+      const match = String(payment.receiptNumber || "").trim().match(pattern);
+      if (match) highest = Math.max(highest, Number(match[1]) || 0);
+    });
+  });
+  StorageManager.save("receiptSequence", highest);
+}
+
+function generateReceiptNumber() {
+  const year = new Date().getFullYear();
+  const pattern = new RegExp(`^OIS-RCP-${year}-(\\d+)$`, "i");
+  const used = new Set();
+  let highest = Number(StorageManager.load("receiptSequence", 0)) || 0;
+
+  AppState.invoices.forEach(invoice => {
+    (Array.isArray(invoice.payments) ? invoice.payments : []).forEach(payment => {
+      const number = String(payment.receiptNumber || "").trim();
+      if (!number) return;
+      used.add(number.toLowerCase());
+      const match = number.match(pattern);
+      if (match) highest = Math.max(highest, Number(match[1]) || 0);
+    });
+  });
+
+  let sequence = highest + 1;
+  let candidate = `OIS-RCP-${year}-${String(sequence).padStart(4, "0")}`;
+  while (used.has(candidate.toLowerCase())) {
+    sequence += 1;
+    candidate = `OIS-RCP-${year}-${String(sequence).padStart(4, "0")}`;
+  }
+  StorageManager.save("receiptSequence", sequence);
+  return candidate;
 }
 
 function printPaymentReceipt(invoiceId, paymentId) {
@@ -2988,6 +3038,7 @@ function renderHelpSupportPage(container) {
       }
 
       loadApplicationData();
+      syncReceiptSequence();
       updateDashboard();
       backupStatus.textContent = "Backup restored successfully. Your business records have been updated in this browser.";
       backupStatus.className = "data-backup-status is-success";
@@ -3095,6 +3146,7 @@ function renderHelpSupportPage(container) {
 
 function initialiseApplication() {
   loadApplicationData();
+  syncReceiptSequence();
   initialiseSidebarNavigation();
   initialiseCustomerManagement();
   updateDashboard();
