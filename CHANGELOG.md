@@ -5,6 +5,11 @@ All notable changes to Open Invoice Studio are documented here.
 
 This project follows a simple version-based changelog format.
 
+## [Unreleased]
+
+### Added
+- Automated tests for GST calculations, GSTIN checks, payments, numbering, and storage, run by GitHub Actions.
+
 ## [1.2.0] - 2026-12-29
 
 ### Fixed

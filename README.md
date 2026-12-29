@@ -80,6 +80,16 @@ The current application is built with:
 - CSV download for report exports
 - JSON download and upload for local backups
 
+## Run the tests
+
+Automated tests check GST calculations, rounding, GSTIN checks, payment status, document numbering, and storage. They use the built-in Node.js test runner, so there are no packages to install. With Node.js 22 or newer, run this from the project folder:
+
+```bash
+node --test
+```
+
+GitHub Actions runs the same tests on every pull request and on pushes to `main`. Node.js is needed only for the tests. The app itself still runs directly in the browser.
+
 ## Project structure
 
 ```text
@@ -87,6 +97,8 @@ open-invoice-studio/
 ├── index.html          Application page and customer screen
 ├── style.css           Layout and visual styles
 ├── app.js              Application logic, storage, printing, and backups
+├── tests/              Automated tests for the calculation logic
+├── .github/workflows/  Runs the tests on GitHub
 ├── assets/             Existing project images
 ├── docs/screenshots/   README screenshots
 ├── CHANGELOG.md        Version history

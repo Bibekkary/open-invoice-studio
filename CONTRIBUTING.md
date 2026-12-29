@@ -40,7 +40,7 @@ Feature suggestions should explain:
 1. Fork the repository.
 2. Create a separate branch for your changes.
 3. Make your changes and test them locally.
-4. Check that existing functionality continues to work.
+4. Run `node --test` and check that existing functionality continues to work.
 5. Commit your changes with a clear commit message.
 6. Open a Pull Request describing the changes.
 
