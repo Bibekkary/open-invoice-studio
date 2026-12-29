@@ -25,6 +25,10 @@ This project follows a simple version-based changelog format.
 - A lock on quotations that have already been converted to invoices.
 - Friendlier backup import errors that leave current data unchanged if import fails.
 - GST is not added on new invoices or quotations when the business is unregistered or on the composition scheme.
+- Phone line-item fields use the full card width, Remove is a labelled button, stacked tables keep even actions and compact status pills, and the phone dashboard uses a compact two-column layout without cutting off rupee amounts.
+- Help articles describe GSTIN checks and the no-GST rule for unregistered or composition businesses.
+- Business Settings stays within a 320px screen. Desktop Remove buttons show the full label, and desktop invoice Delete is visually distinct from View and Edit.
+- Phone invoice and quotation previews show every line-item column without sideways scrolling, while the printed page keeps its A4 layout. Quotation previews put the business phone and email on separate lines.
 
 ### Notes
 - Saved documents keep the tax amounts already recorded.
