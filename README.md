@@ -1,128 +1,155 @@
-# Open-invoice-studio
+# Open Invoice Studio
 
-![Open Invoice Studio Dashboard](assets/Screenshot%20(246).png)
+A free, browser-based invoicing app for customers, GST-style invoices and quotations, payments, expenses, and simple business reports.
 
-A free, browser-based invoicing and small-business record-keeping
-application. Open Invoice Studio helps you manage customers, create
-GST-style invoices and quotations, record payments and expenses, and
-review basic business reports.
+**Live app:** [https://bibekkary.github.io/open-invoice-studio/](https://bibekkary.github.io/open-invoice-studio/)
 
-The application is designed to run in a web browser without a mandatory
-account or subscription. Business records are stored locally in the
-browser on the device where you use the app.
-Features
-- Dashboard --- View invoiced, received and outstanding amounts,
-  along with customer and recent-invoice information.
-- Customer management --- Add, edit and delete customer records,
-  including contact details, GSTIN and billing address.
-- Products & services --- Maintain a reusable list of items and
-  services.
-- Invoices --- Create, edit, search, review, print and delete
-  invoices. Track payment status and record payments.
-- GST calculations --- Calculate line-item tax using the seller
-  and customer states selected on a document. The app displays CGST
-  and SGST for matching states, or IGST for different states.
-- Quotations --- Create, edit, print and manage quotations, then
-  convert an accepted quotation into an invoice.
-- Payments and receipts --- Record payments against invoices and
-  print payment receipts.
-- Expense tracking --- Record and manage business expenses.
-- Reports --- Review business activity for a selected date range
-  and export report data as CSV.
-- Business settings --- Save business contact details, upload a
-  logo, and add bank and UPI payment information. A UPI QR image can
-  be displayed on printed invoices.
-- Tax settings --- Set a default GST rate and choose whether
-  HSN/SAC codes are required on invoice and quotation line items.
-Screenshots
-Add screenshots of the current application here as the project evolves.
-For example:
-docs/
-  screenshots/
-    dashboard.png
-    invoices.png
-    quotations.png
-    tax-settings.png
-Then embed them in this section using relative image paths:
-![Open Invoice Studio dashboard](docs/screenshots/dashboard.png)
-Getting started
-Use the hosted application
+Open Invoice Studio runs in a modern web browser. It does not require an account or a subscription. Records stay in the browser on the device you use, and you can export a JSON backup when you want a separate copy.
+
+![Dashboard with sample invoices for Northwind Paper Co.](docs/screenshots/dashboard.png)
+
+The screenshots in this README use fictional sample data.
+
+## Features
+
+- **Dashboard.** Shows total invoiced, amount received, outstanding balance, customer count, and recent invoices.
+- **Customers.** Add, edit, search, and delete customer records, including contact details, GSTIN or tax ID, and billing address.
+- **Products and services.** Keep a reusable catalogue with rate, GST rate, HSN/SAC, SKU, and active or inactive status. Active items can be selected on invoices.
+- **Invoices.** Create, edit, search, filter by payment status, review, print, and delete GST-style invoices. Payment status is unpaid, partially paid, or paid.
+- **GST calculations.** Line-item tax uses the seller and customer states selected on the document. Matching states show CGST and SGST. Different states show IGST.
+- **Quotations.** Create, edit, search, print, and delete quotations. An accepted quotation can be converted into an invoice. The original quotation stays saved.
+- **Payments and receipts.** Record payments against invoices and print payment receipts.
+- **Expenses.** Record business expenses and delete them when needed.
+- **Reports.** Review sales, collections, outstanding balances, and expenses for a date range. Export the filtered rows as CSV, or print the report.
+- **Business settings.** Save business contact details, upload a logo, and add bank and UPI payment information. A saved UPI QR image can appear on printed invoices.
+- **Tax settings.** Record GST registration details, set a default GST rate, and choose whether HSN/SAC codes are required on invoice and quotation lines.
+- **Help and backup.** Read in-app help articles, export a JSON backup, and restore records from a backup file.
+
+## Screenshots
+
+![Invoice list with fictional sample customers](docs/screenshots/invoices.png)
+
+## Getting started
+
+### Use the hosted app
+
 Open the published application in a modern browser:
 
-https://bibekkary.github.io/open-invoice-studio/
-Run locally
-1. Download or clone this repository.
-2. Keep the application files together in the project folder.
-3. Open index.html in a modern web browser.
+[https://bibekkary.github.io/open-invoice-studio/](https://bibekkary.github.io/open-invoice-studio/)
+
+### Run locally
+
+1. Clone this repository:
+
+```bash
+git clone https://github.com/Bibekkary/open-invoice-studio.git
+cd open-invoice-studio
+```
+
+2. Keep `index.html`, `style.css`, and `app.js` together in the project folder.
+3. Open `index.html` in a modern web browser.
+
+You can also serve the folder with a local static server:
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open [http://localhost:8000/](http://localhost:8000/).
+
 If you use GitHub Desktop:
+
 1. Open the repository in GitHub Desktop.
-2. Select Repository → Show in Explorer to open the project folder.
-3. Open index.html in your browser.
-No backend server or database setup is required for the current
-browser-based version.
-Technology
+2. Select **Repository → Show in Explorer** to open the project folder.
+3. Open `index.html` in your browser.
+
+No backend server, database, or login is required.
+
+A practical first run is: save your business name and state in Business Settings, add a customer, create an invoice, then export a backup from Help & Support.
+
+## Technology
+
 The current application is built with:
+
 - HTML
 - CSS
 - Vanilla JavaScript
-- Browser localStorage for local data persistence
-- Browser print functionality for printable documents
-- CSV file generation for report exports
-The current version does not require a framework, server-side database,
-or user login.
-Data storage and privacy
-Open Invoice Studio currently stores application data in the browser's
-local storage on the device and browser profile being used.
+- Browser `localStorage` for local data persistence
+- Browser print windows for invoices, quotations, and receipts
+- CSV download for report exports
+- JSON download and upload for local backups
+
+## Project structure
+
+```text
+open-invoice-studio/
+├── index.html          Application page and customer screen
+├── style.css           Layout and visual styles
+├── app.js              Application logic, storage, printing, and backups
+├── assets/             Existing project images
+├── docs/screenshots/   README screenshots
+├── CHANGELOG.md        Version history
+├── CONTRIBUTING.md     Contribution notes
+├── LICENSE             MIT licence
+└── README.md           This file
+```
+
+## Data storage and backups
+
+Open Invoice Studio stores application data in the browser's local storage on the device and browser profile you are using.
 
 This has important implications:
+
 - Data is not automatically synchronised between devices or browsers.
-- Clearing browser data, using a private browsing session, or changing
-  browser profiles may make locally stored records unavailable.
-- The current application does not provide cloud backup or
-  account-based recovery.
-- Anyone with access to the same browser profile may be able to access
-  the locally stored business records.
-Back up important business records independently. Print or save
-important invoices and receipts, and retain any other records you need
-in a secure location. Do not rely on this application as the only copy
-of your business data.
-GST and accounting disclaimer
-The GST features provide document calculations based on the rates and
-states selected by the user. They are intended as practical
-record-keeping assistance, not as tax, legal, or accounting advice.
+- Clearing browser data, using a private browsing session, or changing browser profiles may make locally stored records unavailable.
+- The application does not provide cloud backup or account-based recovery.
+- Anyone with access to the same browser profile may be able to open the locally stored business records.
 
-The application's state-based CGST/SGST and IGST split is a simplified
-calculation. It does not independently determine place of supply,
-registration eligibility, exemptions, reverse charge, exports, special
-schemes, or other statutory exceptions. Tax settings do not verify a
-GSTIN or confirm compliance.
+The app does provide a **manual local backup**. Open **Help & Support** and use **Data Backup & Restore**:
 
-Users are responsible for checking customer and business details,
-HSN/SAC codes, applicable tax rates, and statutory obligations before
-issuing documents. Consult a qualified tax professional when needed.
-Current limitations
-- Records are stored locally in the browser; there is no built-in
-  cloud sync or multi-user collaboration.
-- The application does not send invoices or quotations by email
-  automatically.
-- A saved UPI QR is displayed as an image. The application does not
-  verify payments, connect to a bank, or automatically confirm a UPI
-  transaction.
-- Tax calculations depend on the information entered by the user and
-  should be reviewed before issuing documents.
-Contributing
-Suggestions, bug reports and improvements are welcome.
+- **Export Backup** downloads a JSON file named like `open-invoice-studio-backup-YYYY-MM-DD.json`.
+- **Restore from Backup** imports that JSON file into the same app.
 
-When reporting an issue, include: - What you were trying to do. - The
-steps needed to reproduce the issue. - What you expected to happen. -
-What actually happened. - Your browser and operating system, if
-relevant.
+A backup includes invoices, customers, products, expenses, quotations, business settings, and tax settings. Saved logo and UPI QR images are included when they were stored in Business Settings. The backup file can contain confidential business and customer information, so keep it somewhere safe and separate from the device.
 
-If you submit a code change, keep the application lightweight and
-preserve its no-mandatory-login, browser-based approach unless the
-project maintainers explicitly decide otherwise.
-Project status
-Open Invoice Studio is an evolving project. Features and behaviour may
-change as development continues. Please test important workflows with
-sample data before relying on the application for day-to-day business
-records
+Restoring a backup replaces the records currently stored in that browser. Export a backup of the current data first if you may need it.
+
+Back up important business records independently as well. Print or save important invoices and receipts, and retain any other records you need in a secure location. Do not rely on this application as the only copy of your business data.
+
+## GST and accounting disclaimer
+
+The GST features provide document calculations based on the rates and states selected by the user. They are intended as practical record-keeping assistance, not as tax, legal, or accounting advice.
+
+The application's state-based CGST/SGST and IGST split is a simplified calculation. It does not independently determine place of supply, registration eligibility, exemptions, reverse charge, exports, special schemes, or other statutory exceptions. Tax settings do not verify a GSTIN or confirm compliance.
+
+Users are responsible for checking customer and business details, HSN/SAC codes, applicable tax rates, and statutory obligations before issuing documents. Consult a qualified tax professional when needed.
+
+## Current limitations
+
+- Records are stored locally in the browser. There is no built-in cloud sync or multi-user collaboration.
+- The application does not send invoices or quotations by email automatically.
+- A saved UPI QR is displayed as an image. The application does not verify payments, connect to a bank, or automatically confirm a UPI transaction.
+- Tax calculations depend on the information entered by the user and should be reviewed before issuing documents.
+- GST registration status in Tax Settings is a record you maintain. On this version, marking the business as not registered or on the composition scheme does not stop GST from being calculated on new invoices and quotations.
+- Amounts are shown in Indian rupees.
+- On a narrow phone screen, the sidebar stays expanded above the page, and wide tables scroll sideways inside their own area.
+
+## Contributing
+
+Suggestions, bug reports, and improvements are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full notes.
+
+When reporting an issue, include:
+
+- What you were trying to do
+- The steps needed to reproduce the issue
+- What you expected to happen
+- What actually happened
+- Your browser and operating system, if relevant
+
+Do not include real customer information, passwords, bank details, or other confidential data.
+
+If you submit a code change, keep the application lightweight and preserve its no-mandatory-login, browser-based approach unless the project maintainers explicitly decide otherwise.
+
+## Licence
+
+This project is released under the [MIT License](LICENSE).
