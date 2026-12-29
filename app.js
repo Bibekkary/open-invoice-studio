@@ -72,15 +72,108 @@ function escapeHTML(value) {
   }[character]));
 }
 
+function roundMoney(amount) {
+  const value = Number(amount);
+  if (!Number.isFinite(value)) return 0;
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function todayISO() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+function safeImageSrc(value) {
+  const src = String(value || "").trim();
+  return /^data:image\/(png|jpeg|jpg|webp);base64,[a-z0-9+/=\s]+$/i.test(src) ? src : "";
+}
+
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function asObject(value, fallback) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : fallback;
+}
+
+function normalizeLineAmounts(line = {}) {
+  const quantity = Math.max(0, Number(line.quantity) || 0);
+  const rate = Math.max(0, Number(line.rate) || 0);
+  const gstRate = Math.max(0, Number(line.gstRate) || 0);
+  const taxable = roundMoney(quantity * rate);
+  const tax = roundMoney(taxable * gstRate / 100);
+  return {
+    ...line,
+    quantity,
+    rate: roundMoney(rate),
+    gstRate,
+    taxable,
+    tax,
+    total: roundMoney(taxable + tax)
+  };
+}
+
+function getDocumentMoney(doc) {
+  if (doc && Array.isArray(doc.lines) && doc.lines.length) {
+    return calculateInvoiceTotals(doc.lines, doc.sellerState, doc.buyerState);
+  }
+  const taxable = roundMoney(doc?.taxable);
+  const tax = roundMoney(doc?.tax);
+  const intraState = Boolean(doc?.intraState);
+  const cgst = intraState ? roundMoney(tax / 2) : 0;
+  const sgst = intraState ? roundMoney(tax - cgst) : 0;
+  return {
+    taxable,
+    tax,
+    cgst,
+    sgst,
+    igst: intraState ? 0 : tax,
+    total: roundMoney(taxable + tax),
+    intraState,
+    gstTypeKnown: true
+  };
+}
+
+function invoicePaymentStatus(invoice) {
+  const due = getInvoiceDue(invoice);
+  const paid = roundMoney(invoice?.paid);
+  if (due <= 0) return "Paid";
+  if (paid > 0) return "Partially Paid";
+  return "Unpaid";
+}
+
+function csvCell(value) {
+  let text = String(value ?? "");
+  if (/^[=+\-@]/.test(text)) text = "'" + text;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function customerSelectOptions(selectedId = "", fallbackName = "") {
+  const options = AppState.customers.map(customer =>
+    `<option value="${escapeHTML(customer.id)}" ${customer.id === selectedId ? "selected" : ""}>${escapeHTML(customer.name)}${customer.taxId ? " — " + escapeHTML(customer.taxId) : ""}</option>`
+  );
+  if (selectedId && !AppState.customers.some(customer => customer.id === selectedId)) {
+    options.unshift(`<option value="${escapeHTML(selectedId)}" selected>${escapeHTML(fallbackName || "Saved customer")} (removed from directory)</option>`);
+  }
+  return options.join("");
+}
+
+function startNewInvoice() {
+  AppState.editingInvoiceId = null;
+  showPage("Create Invoice");
+}
+
 function loadApplicationData() {
   AppState.currency = StorageManager.load("currency", APP_CONFIG.defaultCurrency);
-  AppState.invoices = StorageManager.load("invoices", []);
-  AppState.customers = StorageManager.load("customers", []);
-  AppState.products = StorageManager.load("products", []);
-  AppState.expenses = StorageManager.load("expenses", []);
-  AppState.quotations = StorageManager.load("quotations", []);
-  AppState.business = StorageManager.load("business", AppState.business);
-  AppState.taxSettings = { ...AppState.taxSettings, ...(StorageManager.load("taxSettings", {}) || {}) };
+  AppState.invoices = asArray(StorageManager.load("invoices", []));
+  AppState.customers = asArray(StorageManager.load("customers", []));
+  AppState.products = asArray(StorageManager.load("products", []));
+  AppState.expenses = asArray(StorageManager.load("expenses", []));
+  AppState.quotations = asArray(StorageManager.load("quotations", []));
+  AppState.business = { ...AppState.business, ...asObject(StorageManager.load("business", AppState.business), AppState.business) };
+  AppState.taxSettings = { ...AppState.taxSettings, ...asObject(StorageManager.load("taxSettings", {}), {}) };
 }
 
 function saveApplicationData() {
@@ -95,9 +188,9 @@ function saveApplicationData() {
 }
 
 function updateDashboard() {
-  const total = AppState.invoices.reduce((sum, item) => sum + (Number(item.total) || 0), 0);
-  const received = AppState.invoices.reduce((sum, item) => sum + (Number(item.paid) || 0), 0);
-  const outstanding = AppState.invoices.reduce((sum, item) => sum + Math.max(0, (Number(item.total) || 0) - (Number(item.paid) || 0)), 0);
+  const total = AppState.invoices.reduce((sum, item) => sum + getDocumentMoney(item).total, 0);
+  const received = AppState.invoices.reduce((sum, item) => sum + roundMoney(item.paid), 0);
+  const outstanding = AppState.invoices.reduce((sum, item) => sum + getInvoiceDue(item), 0);
 
   const totalEl = document.getElementById("totalInvoiced");
   const receivedEl = document.getElementById("amountReceived");
@@ -109,6 +202,7 @@ function updateDashboard() {
   if (outstandingEl) outstandingEl.textContent = CurrencyManager.format(outstanding);
   if (customersEl) customersEl.textContent = AppState.customers.length;
   renderRecentInvoices();
+  addTableScrollHints();
 }
 
 function getNavLabel(link) {
@@ -164,6 +258,18 @@ function showPage(pageName, title = pageName) {
       pageView.append(h2, p);
     }
   }
+
+  addTableScrollHints();
+}
+
+function addTableScrollHints(root = document) {
+  root.querySelectorAll(".table-container").forEach(container => {
+    if (container.previousElementSibling?.classList.contains("table-scroll-hint")) return;
+    const hint = document.createElement("p");
+    hint.className = "table-scroll-hint";
+    hint.textContent = "Swipe sideways to see more columns.";
+    container.parentNode?.insertBefore(hint, container);
+  });
 }
 
 function initialiseSidebarNavigation() {
@@ -183,16 +289,18 @@ function initialiseSidebarNavigation() {
     link.addEventListener("click", event => {
       event.preventDefault();
       const label = getNavLabel(link);
-      showPage(label, label);
+      if (label === "Create Invoice") startNewInvoice();
+      else showPage(label, label);
     });
   });
 
-  document.getElementById("createInvoiceBtn")?.addEventListener("click", () => showPage("Create Invoice"));
+  document.getElementById("createInvoiceBtn")?.addEventListener("click", () => startNewInvoice());
+  document.querySelector(".profile-button")?.addEventListener("click", () => showPage("Business Settings"));
 
   document.querySelectorAll(".quick-actions-grid .action-card").forEach(button => {
     const text = button.textContent.toLowerCase();
     button.addEventListener("click", () => {
-      if (text.includes("invoice")) showPage("Create Invoice");
+      if (text.includes("invoice")) startNewInvoice();
       else if (text.includes("customer")) showPage("Customers");
       else if (text.includes("quotation")) showPage("Quotations");
       else if (text.includes("payment")) showPage("Payments");
@@ -313,6 +421,7 @@ function renderCustomers() {
   if (countEl) countEl.textContent = AppState.customers.length;
   if (businessEl) businessEl.textContent = businesses;
   if (individualEl) individualEl.textContent = individuals;
+  addTableScrollHints(document.getElementById("customerPage") || document);
 }
 
 
@@ -623,6 +732,7 @@ function renderProductsPage(container) {
   });
 
   renderRows();
+  addTableScrollHints(container);
 }
 
 /* GST INVOICE CREATION */
@@ -667,11 +777,12 @@ function nextInvoiceNumber() {
 }
 
 function renderInvoiceForm(container) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   const states = INDIAN_STATES.map(state => `<option value="${escapeHTML(state)}">${escapeHTML(state)}</option>`).join("");
-  const customers = AppState.customers.map(customer =>
-    `<option value="${escapeHTML(customer.id)}">${escapeHTML(customer.name)}${customer.taxId ? " — " + escapeHTML(customer.taxId) : ""}</option>`
-  ).join("");
+  const editingInvoice = AppState.editingInvoiceId
+    ? AppState.invoices.find(item => item.id === AppState.editingInvoiceId)
+    : null;
+  const customers = customerSelectOptions(editingInvoice?.customerId || "", editingInvoice?.customerName || "");
 
   container.innerHTML = `
     <div class="section-heading"><h2>${AppState.editingInvoiceId ? "Edit GST Invoice" : "Create GST Invoice"}</h2><p>Enter invoice details and items. GST is calculated from the selected states.</p></div>
@@ -757,7 +868,7 @@ function renderInvoiceForm(container) {
         row.querySelector(".item-description").value = line.description || "";
         row.querySelector(".item-hsn").value = line.hsn || "";
         row.querySelector(".item-quantity").value = Number(line.quantity ?? 1);
-        row.querySelector(".item-rate").value = Number(line.rate ?? 0);
+        row.querySelector(".item-rate").value = roundMoney(line.rate ?? 0).toFixed(2);
         row.querySelector(".item-gst").value = String(line.gstRate ?? 18);
         if (row.querySelector(".item-product-select")) {
           row.querySelector(".item-product-select").value = line.productId || "";
@@ -797,33 +908,32 @@ function addInvoiceItemRow() {
 }
 
 function getInvoiceLines() {
-  return Array.from(document.querySelectorAll("#invoiceItemsBody tr")).map(row => {
-    const quantity = Math.max(0, Number(row.querySelector(".item-quantity").value) || 0);
-    const rate = Math.max(0, Number(row.querySelector(".item-rate").value) || 0);
-    const gstRate = Math.max(0, Number(row.querySelector(".item-gst").value) || 0);
-    const taxable = quantity * rate;
-    return {
-      description: row.querySelector(".item-description").value.trim(),
-      hsn: row.querySelector(".item-hsn").value.trim(),
-      productId: row.dataset.productId || "",
-      quantity, rate, gstRate, taxable,
-      tax: taxable * gstRate / 100,
-      total: taxable * (1 + gstRate / 100)
-    };
-  });
+  return Array.from(document.querySelectorAll("#invoiceItemsBody tr")).map(row => normalizeLineAmounts({
+    description: row.querySelector(".item-description").value.trim(),
+    hsn: row.querySelector(".item-hsn").value.trim(),
+    productId: row.dataset.productId || "",
+    quantity: row.querySelector(".item-quantity").value,
+    rate: row.querySelector(".item-rate").value,
+    gstRate: row.querySelector(".item-gst").value
+  }));
 }
 
 function calculateInvoiceTotals(lines, sellerState, buyerState) {
-  const taxable = lines.reduce((sum, line) => sum + line.taxable, 0);
-  const tax = lines.reduce((sum, line) => sum + line.tax, 0);
-  const intraState = Boolean(sellerState && buyerState && sellerState === buyerState);
+  const normalized = (lines || []).map(normalizeLineAmounts);
+  const taxable = roundMoney(normalized.reduce((sum, line) => sum + line.taxable, 0));
+  const tax = roundMoney(normalized.reduce((sum, line) => sum + line.tax, 0));
+  const gstTypeKnown = Boolean(sellerState && buyerState);
+  const intraState = Boolean(gstTypeKnown && sellerState === buyerState);
+  const cgst = intraState ? roundMoney(tax / 2) : 0;
+  const sgst = intraState ? roundMoney(tax - cgst) : 0;
   return {
     taxable, tax,
-    cgst: intraState ? tax / 2 : 0,
-    sgst: intraState ? tax / 2 : 0,
-    igst: intraState ? 0 : tax,
-    total: taxable + tax,
-    intraState
+    cgst,
+    sgst,
+    igst: gstTypeKnown && !intraState ? tax : 0,
+    total: roundMoney(taxable + tax),
+    intraState,
+    gstTypeKnown
   };
 }
 
@@ -840,17 +950,21 @@ function updateInvoiceTotals() {
 
   const box = document.getElementById("invoiceTotals");
   if (!box) return;
+  const taxRows = !totals.gstTypeKnown
+    ? `<div><span>GST</span><strong>${CurrencyManager.format(totals.tax)}</strong></div>`
+    : totals.intraState
+      ? `<div><span>CGST</span><strong>${CurrencyManager.format(totals.cgst)}</strong></div><div><span>SGST</span><strong>${CurrencyManager.format(totals.sgst)}</strong></div>`
+      : `<div><span>IGST</span><strong>${CurrencyManager.format(totals.igst)}</strong></div>`;
   box.innerHTML = `
     <div><span>Taxable Amount</span><strong>${CurrencyManager.format(totals.taxable)}</strong></div>
-    <div><span>${totals.intraState ? "CGST" : "IGST"}</span><strong>${CurrencyManager.format(totals.intraState ? totals.cgst : totals.igst)}</strong></div>
-    ${totals.intraState ? `<div><span>SGST</span><strong>${CurrencyManager.format(totals.sgst)}</strong></div>` : ""}
+    ${taxRows}
     <div class="invoice-grand-total"><span>Grand Total</span><strong>${CurrencyManager.format(totals.total)}</strong></div>
     <small>${seller && buyer ? (totals.intraState ? "Intra-state: CGST + SGST" : "Inter-state: IGST") : "Select both states to determine the GST type."}</small>`;
 }
 
 function saveInvoiceFromForm(event) {
   event.preventDefault();
-  if (!AppState.customers.length) {
+  if (!AppState.customers.length && !AppState.editingInvoiceId) {
     alert("Please add a customer before creating an invoice.");
     showPage("Customers");
     openCustomerForm();
@@ -858,7 +972,19 @@ function saveInvoiceFromForm(event) {
   }
 
   const customerId = document.getElementById("invoiceCustomer").value;
-  const customer = AppState.customers.find(item => item.id === customerId);
+  const existingForCustomer = AppState.editingInvoiceId
+    ? AppState.invoices.find(item => item.id === AppState.editingInvoiceId)
+    : null;
+  const customer = AppState.customers.find(item => item.id === customerId) || (
+    existingForCustomer && existingForCustomer.customerId === customerId
+      ? {
+          id: existingForCustomer.customerId,
+          name: existingForCustomer.customerName,
+          taxId: existingForCustomer.customerGSTIN || "",
+          address: existingForCustomer.customerAddress || ""
+        }
+      : null
+  );
   const sellerState = document.getElementById("sellerState").value;
   const buyerState = document.getElementById("buyerState").value;
   const lines = getInvoiceLines();
@@ -877,6 +1003,9 @@ function saveInvoiceFromForm(event) {
   const existingInvoice = editingId
     ? AppState.invoices.find(item => item.id === editingId)
     : null;
+  if (existingInvoice && roundMoney(existingInvoice.paid) - totals.total > 0.001) {
+    return alert(`This invoice already has payments of ${CurrencyManager.format(existingInvoice.paid)}, which is more than the new total of ${CurrencyManager.format(totals.total)}. Keep the total at least as high as the amount already received.`);
+  }
 
   const invoice = {
     ...(existingInvoice || {}),
@@ -889,8 +1018,10 @@ function saveInvoiceFromForm(event) {
     customerGSTIN: customer.taxId || "",
     customerAddress: customer.address || "",
     sellerBusiness: existingInvoice?.sellerBusiness || { ...AppState.business },
-    sellerState, buyerState, lines, ...totals,
-    paid: Number(existingInvoice?.paid || 0),
+    sellerState, buyerState, lines,
+    taxable: totals.taxable, tax: totals.tax, cgst: totals.cgst, sgst: totals.sgst, igst: totals.igst,
+    total: totals.total, intraState: totals.intraState,
+    paid: roundMoney(existingInvoice?.paid || 0),
     notes: document.getElementById("invoiceNotes").value.trim(),
     createdAt: existingInvoice?.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString()
@@ -961,7 +1092,7 @@ container.innerHTML = `
     </div>`;
 
 
-  document.getElementById("newInvoiceFromList").addEventListener("click", () => showPage("Create Invoice"));
+  document.getElementById("newInvoiceFromList").addEventListener("click", () => startNewInvoice());
   const tbody = document.getElementById("invoiceListBody");
 
  
@@ -970,8 +1101,7 @@ const renderInvoiceRows = () => {
     const selectedStatus = document.getElementById("invoiceStatusFilter").value;
 
     const filteredInvoices = AppState.invoices.filter(invoice => {
-        const due = Math.max(0, Number(invoice.total) - Number(invoice.paid || 0));
-        const status = due <= 0 ? "Paid" : Number(invoice.paid || 0) > 0 ? "Partially Paid" : "Unpaid";
+        const status = invoicePaymentStatus(invoice);
 
         const matchesSearch =
             String(invoice.number || "").toLowerCase().includes(searchTerm) ||
@@ -988,14 +1118,13 @@ const renderInvoiceRows = () => {
         tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No matching invoices found.</td></tr>';
     } else {
         tbody.innerHTML = filteredInvoices.map(invoice => {
-            const due = Math.max(0, Number(invoice.total) - Number(invoice.paid || 0));
-            const status = due <= 0 ? "Paid" : Number(invoice.paid || 0) > 0 ? "Partially Paid" : "Unpaid";
+            const status = invoicePaymentStatus(invoice);
 
             return `<tr>
                 <td>${escapeHTML(invoice.number)}</td>
                 <td>${escapeHTML(invoice.customerName)}</td>
                 <td>${escapeHTML(invoice.date)}</td>
-                <td>${CurrencyManager.format(invoice.total)}</td>
+                <td>${CurrencyManager.format(getDocumentMoney(invoice).total)}</td>
                 <td><span class="invoice-status-badge ${status === "Paid" ? "status-paid" : status === "Partially Paid" ? "status-partial" : "status-unpaid"}">${status}</span></td>
                 <td class="invoice-actions">
   <button type="button" data-view-invoice="${escapeHTML(invoice.id)}">View / Print</button>
@@ -1045,6 +1174,7 @@ renderInvoiceRows();
       renderInvoicesPage(container);
     }
   });
+  addTableScrollHints(container);
 }
 
 
@@ -1061,24 +1191,22 @@ function nextQuotationNumber() {
 
 function quotationStatus(quote) {
   if (quote.status === "Accepted" || quote.status === "Rejected") return quote.status;
-  if (quote.validUntil && quote.validUntil < new Date().toISOString().slice(0, 10)) return "Expired";
+  if (quote.validUntil && quote.validUntil < todayISO()) return "Expired";
   return quote.status || "Draft";
 }
 
 function renderQuotationsPage(container) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   const statusCounts = { Draft: 0, Sent: 0, Accepted: 0, Rejected: 0, Expired: 0 };
   AppState.quotations.forEach(quote => {
     const status = quotationStatus(quote);
     statusCounts[status] = (statusCounts[status] || 0) + 1;
   });
-  const totalValue = AppState.quotations.reduce((sum, quote) => sum + (Number(quote.total) || 0), 0);
+  const totalValue = AppState.quotations.reduce((sum, quote) => sum + getDocumentMoney(quote).total, 0);
   const acceptedValue = AppState.quotations
     .filter(quote => quotationStatus(quote) === "Accepted")
-    .reduce((sum, quote) => sum + (Number(quote.total) || 0), 0);
-  const customerOptions = AppState.customers.map(customer =>
-    `<option value="${escapeHTML(customer.id)}">${escapeHTML(customer.name)}</option>`
-  ).join("");
+    .reduce((sum, quote) => sum + getDocumentMoney(quote).total, 0);
+  const customerOptions = customerSelectOptions();
   const stateOptions = INDIAN_STATES.map(state => `<option value="${escapeHTML(state)}">${escapeHTML(state)}</option>`).join("");
 
   container.innerHTML = `
@@ -1139,12 +1267,13 @@ function renderQuotationsPage(container) {
 
   function getLines() {
     return Array.from(itemsBody.querySelectorAll("tr")).map(row => {
-      const quantity = Number(row.querySelector(".quote-line-quantity").value) || 0;
-      const rate = Number(row.querySelector(".quote-line-rate").value) || 0;
-      const gstRate = Number(row.querySelector(".quote-line-gst").value) || 0;
-      const taxable = quantity * rate;
-      const tax = taxable * gstRate / 100;
-      return { description: row.querySelector(".quote-line-description").value.trim(), hsn: row.querySelector(".quote-line-hsn").value.trim(), quantity, rate, gstRate, taxable, tax, total: taxable + tax };
+      return normalizeLineAmounts({
+        description: row.querySelector(".quote-line-description").value.trim(),
+        hsn: row.querySelector(".quote-line-hsn").value.trim(),
+        quantity: row.querySelector(".quote-line-quantity").value,
+        rate: row.querySelector(".quote-line-rate").value,
+        gstRate: row.querySelector(".quote-line-gst").value
+      });
     });
   }
 
@@ -1156,9 +1285,11 @@ function renderQuotationsPage(container) {
     itemsBody.querySelectorAll("tr").forEach((row, index) => {
       row.querySelector(".quote-line-taxable").textContent = CurrencyManager.format(lines[index]?.taxable || 0);
     });
-    const taxMarkup = totals.intraState
-      ? `<div><span>CGST</span><strong>${CurrencyManager.format(totals.cgst)}</strong></div><div><span>SGST</span><strong>${CurrencyManager.format(totals.sgst)}</strong></div>`
-      : `<div><span>IGST</span><strong>${CurrencyManager.format(totals.igst)}</strong></div>`;
+    const taxMarkup = !totals.gstTypeKnown
+      ? `<div><span>GST</span><strong>${CurrencyManager.format(totals.tax)}</strong></div>`
+      : totals.intraState
+        ? `<div><span>CGST</span><strong>${CurrencyManager.format(totals.cgst)}</strong></div><div><span>SGST</span><strong>${CurrencyManager.format(totals.sgst)}</strong></div>`
+        : `<div><span>IGST</span><strong>${CurrencyManager.format(totals.igst)}</strong></div>`;
     document.getElementById("quotationTotals").innerHTML = `<div><span>Taxable Amount</span><strong>${CurrencyManager.format(totals.taxable)}</strong></div>${taxMarkup}<div class="quotation-grand-total"><span>Estimated Total</span><strong>${CurrencyManager.format(totals.total)}</strong></div><small>${seller && buyer ? (totals.intraState ? "Intra-state estimate: CGST + SGST" : "Inter-state estimate: IGST") : "Select both states to determine the GST breakdown."}</small>`;
   }
 
@@ -1184,7 +1315,9 @@ function renderQuotationsPage(container) {
       document.getElementById("quotationId").value = quote.id;
       document.getElementById("quotationNumber").value = quote.number || "";
       document.getElementById("quotationDate").value = quote.date || today;
+      document.getElementById("quotationValidUntil").min = quote.date || "";
       document.getElementById("quotationValidUntil").value = quote.validUntil || "";
+      document.getElementById("quotationCustomer").innerHTML = `<option value="">Select customer</option>${customerSelectOptions(quote.customerId || "", quote.customerName || "")}`;
       document.getElementById("quotationCustomer").value = quote.customerId || "";
       document.getElementById("quotationSellerState").value = quote.sellerState || "";
       document.getElementById("quotationBuyerState").value = quote.buyerState || "";
@@ -1226,7 +1359,7 @@ function renderQuotationsPage(container) {
       const status = quotationStatus(quote);
       const converted = AppState.invoices.some(invoice => invoice.sourceQuotationId === quote.id);
       const canConvert = status === "Accepted";
-      return `<tr><td><strong>${escapeHTML(quote.number)}</strong></td><td>${escapeHTML(quote.customerName || "—")}</td><td>${escapeHTML(quote.date || "—")}</td><td>${escapeHTML(quote.validUntil || "—")}</td><td><strong>${CurrencyManager.format(quote.total)}</strong></td><td><span class="quotation-status quotation-status-${status.toLowerCase().replace(/\s+/g, "-")}">${status}</span></td><td class="quotation-actions"><button type="button" data-quote-action="print" data-id="${escapeHTML(quote.id)}">Print</button><button type="button" data-quote-action="edit" data-id="${escapeHTML(quote.id)}">Edit</button><button type="button" data-quote-action="convert" data-id="${escapeHTML(quote.id)}" ${converted || !canConvert ? "disabled" : ""} title="${converted ? "Already converted" : canConvert ? "Convert to invoice" : "Mark this quotation as Accepted before converting"}">${converted ? "Invoiced" : "Convert"}</button><button type="button" data-quote-action="delete" data-id="${escapeHTML(quote.id)}">Delete</button></td></tr>`;
+      return `<tr><td><strong>${escapeHTML(quote.number)}</strong></td><td>${escapeHTML(quote.customerName || "—")}</td><td>${escapeHTML(quote.date || "—")}</td><td>${escapeHTML(quote.validUntil || "—")}</td><td><strong>${CurrencyManager.format(getDocumentMoney(quote).total)}</strong></td><td><span class="quotation-status quotation-status-${status.toLowerCase().replace(/\s+/g, "-")}">${status}</span></td><td class="quotation-actions"><button type="button" data-quote-action="print" data-id="${escapeHTML(quote.id)}">Print</button><button type="button" data-quote-action="edit" data-id="${escapeHTML(quote.id)}">Edit</button><button type="button" data-quote-action="convert" data-id="${escapeHTML(quote.id)}" ${converted || !canConvert ? "disabled" : ""} title="${converted ? "Already converted" : canConvert ? "Convert to invoice" : "Mark this quotation as Accepted before converting"}">${converted ? "Invoiced" : "Convert"}</button><button type="button" data-quote-action="delete" data-id="${escapeHTML(quote.id)}">Delete</button></td></tr>`;
     }).join("");
   }
 
@@ -1258,7 +1391,20 @@ function renderQuotationsPage(container) {
   });
   form.addEventListener("submit", event => {
     event.preventDefault();
-    const customer = AppState.customers.find(item => item.id === document.getElementById("quotationCustomer").value);
+    const selectedCustomerId = document.getElementById("quotationCustomer").value;
+    const existingQuote = AppState.editingQuotationId
+      ? AppState.quotations.find(item => item.id === AppState.editingQuotationId)
+      : null;
+    const customer = AppState.customers.find(item => item.id === selectedCustomerId) || (
+      existingQuote && existingQuote.customerId === selectedCustomerId
+        ? {
+            id: existingQuote.customerId,
+            name: existingQuote.customerName,
+            taxId: existingQuote.customerGSTIN || "",
+            address: existingQuote.customerAddress || ""
+          }
+        : null
+    );
     const lines = getLines();
     const sellerState = document.getElementById("quotationSellerState").value;
     const buyerState = document.getElementById("quotationBuyerState").value;
@@ -1278,7 +1424,9 @@ function renderQuotationsPage(container) {
       id: AppState.editingQuotationId || makeId(), number, date, validUntil,
       customerId: customer.id, customerName: customer.name,
       customerGSTIN: customer.taxId || "", customerAddress: customer.address || "",
-      sellerBusiness: { ...AppState.business }, sellerState, buyerState, lines, ...totals,
+      sellerBusiness: existingQuote?.sellerBusiness || { ...AppState.business }, sellerState, buyerState, lines,
+      taxable: totals.taxable, tax: totals.tax, cgst: totals.cgst, sgst: totals.sgst, igst: totals.igst,
+      total: totals.total, intraState: totals.intraState,
       status: document.getElementById("quotationStatus").value,
       notes: document.getElementById("quotationNotes").value.trim(),
       updatedAt: new Date().toISOString()
@@ -1308,17 +1456,23 @@ function renderQuotationsPage(container) {
     if (action === "convert") convertQuotationToInvoice(quote.id);
   });
   renderRows();
+  addTableScrollHints(container);
 }
 
 function printQuotation(quotationId) {
   const quote = AppState.quotations.find(item => item.id === quotationId);
   if (!quote) return;
   const business = quote.sellerBusiness || AppState.business;
-  const rows = (quote.lines || []).map(line => `<tr><td>${escapeHTML(line.description)}</td><td>${escapeHTML(line.hsn || "—")}</td><td>${Number(line.quantity || 0)}</td><td>${CurrencyManager.format(line.rate)}</td><td>${Number(line.gstRate || 0)}%</td><td>${CurrencyManager.format(line.taxable)}</td><td>${CurrencyManager.format(line.total)}</td></tr>`).join("");
-  const taxRows = quote.intraState
-    ? `<tr><td>CGST</td><td>${CurrencyManager.format(quote.cgst)}</td></tr><tr><td>SGST</td><td>${CurrencyManager.format(quote.sgst)}</td></tr>`
-    : `<tr><td>IGST</td><td>${CurrencyManager.format(quote.igst)}</td></tr>`;
-  const logo = business.logo ? `<img class="business-logo" src="${escapeHTML(business.logo)}" alt="Business logo">` : "";
+  const money = getDocumentMoney(quote);
+  const rows = (quote.lines || []).map(line => {
+    const normalized = normalizeLineAmounts(line);
+    return `<tr><td>${escapeHTML(line.description)}</td><td>${escapeHTML(line.hsn || "—")}</td><td>${Number(normalized.quantity || 0)}</td><td>${CurrencyManager.format(normalized.rate)}</td><td>${Number(normalized.gstRate || 0)}%</td><td>${CurrencyManager.format(normalized.taxable)}</td><td>${CurrencyManager.format(normalized.total)}</td></tr>`;
+  }).join("");
+  const taxRows = money.intraState
+    ? `<tr><td>CGST</td><td>${CurrencyManager.format(money.cgst)}</td></tr><tr><td>SGST</td><td>${CurrencyManager.format(money.sgst)}</td></tr>`
+    : `<tr><td>IGST</td><td>${CurrencyManager.format(money.igst)}</td></tr>`;
+  const logoSrc = safeImageSrc(business.logo);
+  const logo = logoSrc ? `<img class="business-logo" src="${escapeHTML(logoSrc)}" alt="Business logo">` : "";
   const bankDetails = [business.bankAccountName, business.bankName, business.accountNumber ? `A/C: ${business.accountNumber}` : "", business.ifsc ? `IFSC: ${business.ifsc}` : "", business.upiId ? `UPI: ${business.upiId}` : ""].filter(Boolean).join(" · ");
   const win = window.open("", "_blank");
   if (!win) return alert("Your browser blocked the quotation print window. Allow pop-ups and try again.");
@@ -1328,7 +1482,7 @@ function printQuotation(quotationId) {
     <header class="header">${logo}<div class="business-info"><h2>${escapeHTML(business.name || APP_CONFIG.name)}</h2><p class="muted">${escapeHTML(business.address || "").replace(/\n/g,"<br>")}<br>${escapeHTML(business.phone || "")} ${escapeHTML(business.email || "")}<br>GSTIN: ${escapeHTML(business.gstin || "—")}</p></div><h1>QUOTATION</h1></header>
     <section class="meta"><div class="meta-box"><h3>Quotation Details</h3><p><strong>Quotation No:</strong> ${escapeHTML(quote.number)}</p><p><strong>Date:</strong> ${escapeHTML(quote.date)}</p><p><strong>Valid Until:</strong> ${escapeHTML(quote.validUntil || "Not specified")}</p><p><strong>Status:</strong> ${escapeHTML(quotationStatus(quote))}</p></div><div class="meta-box"><h3>Prepared For</h3><p><strong>${escapeHTML(quote.customerName)}</strong></p><p>${escapeHTML(quote.customerAddress || "").replace(/\n/g,"<br>")}</p><p>GSTIN: ${escapeHTML(quote.customerGSTIN || "—")}</p><p>Place of supply: ${escapeHTML(quote.buyerState || "—")}</p></div></section>
     <table><thead><tr><th>Description</th><th>HSN/SAC</th><th>Qty</th><th>Rate</th><th>GST</th><th>Taxable</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>
-    <table class="totals"><tr><td>Taxable Amount</td><td>${CurrencyManager.format(quote.taxable)}</td></tr>${taxRows}<tr class="grand"><td>Estimated Total</td><td>${CurrencyManager.format(quote.total)}</td></tr></table>
+    <table class="totals"><tr><td>Taxable Amount</td><td>${CurrencyManager.format(money.taxable)}</td></tr>${taxRows}<tr class="grand"><td>Estimated Total</td><td>${CurrencyManager.format(money.total)}</td></tr></table>
     <div class="notes"><strong>Terms, Scope & Notes</strong><br>${escapeHTML(quote.notes || "No additional terms specified.").replace(/\n/g,"<br>")}</div>${bankDetails ? `<p class="bank"><strong>Payment Details:</strong> ${escapeHTML(bankDetails)}</p>` : ""}<div class="signature">Authorized Signature</div><p class="muted" style="font-size:10px;margin-top:24px">This is a quotation/estimate, not a tax invoice. Final tax treatment and applicable rates should be verified before invoicing.</p></body></html>`);
   win.document.close();
 }
@@ -1338,16 +1492,17 @@ function convertQuotationToInvoice(quotationId) {
   if (!quote) return;
   if (AppState.invoices.some(invoice => invoice.sourceQuotationId === quote.id)) return alert("This quotation has already been converted into an invoice.");
   if (!confirm(`Convert ${quote.number} into a new invoice for ${quote.customerName}? The quotation will remain saved.`)) return;
+  const money = getDocumentMoney(quote);
   const invoice = {
-    id: makeId(), number: nextInvoiceNumber(), date: new Date().toISOString().slice(0, 10), dueDate: "",
+    id: makeId(), number: nextInvoiceNumber(), date: todayISO(), dueDate: "",
     customerId: quote.customerId, customerName: quote.customerName,
     customerGSTIN: quote.customerGSTIN || "", customerAddress: quote.customerAddress || "",
     sellerBusiness: quote.sellerBusiness || { ...AppState.business },
     sellerState: quote.sellerState, buyerState: quote.buyerState,
-    lines: (quote.lines || []).map(line => ({ ...line })),
-    taxable: Number(quote.taxable) || 0, tax: Number(quote.tax) || 0,
-    cgst: Number(quote.cgst) || 0, sgst: Number(quote.sgst) || 0, igst: Number(quote.igst) || 0,
-    total: Number(quote.total) || 0, intraState: Boolean(quote.intraState), paid: 0,
+    lines: (quote.lines || []).map(line => normalizeLineAmounts(line)),
+    taxable: money.taxable, tax: money.tax,
+    cgst: money.cgst, sgst: money.sgst, igst: money.igst,
+    total: money.total, intraState: Boolean(money.intraState), paid: 0,
     notes: quote.notes || `Created from quotation ${quote.number}`,
     sourceQuotationId: quote.id, createdAt: new Date().toISOString()
   };
@@ -1363,12 +1518,12 @@ function convertQuotationToInvoice(quotationId) {
 
 /* EXPENSE MANAGEMENT */
 function renderExpensesPage(container) {
-  const totalExpenses = AppState.expenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-  const thisMonth = new Date().toISOString().slice(0, 7);
+  const totalExpenses = AppState.expenses.reduce((sum, item) => sum + roundMoney(item.amount), 0);
+  const thisMonth = todayISO().slice(0, 7);
   const monthlyExpenses = AppState.expenses
     .filter(item => String(item.date || "").slice(0, 7) === thisMonth)
-    .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-  const today = new Date().toISOString().slice(0, 10);
+    .reduce((sum, item) => sum + roundMoney(item.amount), 0);
+  const today = todayISO();
   const sortedExpenses = [...AppState.expenses].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
 
   container.innerHTML = `
@@ -1434,6 +1589,7 @@ function renderExpensesPage(container) {
       showPage("Expenses");
     });
   });
+  addTableScrollHints(container);
 }
 
 /* BUSINESS REPORTS */
@@ -1443,8 +1599,8 @@ function renderReportsPage(container) {
     ...AppState.expenses.map(item => item.date),
     ...AppState.invoices.flatMap(invoice => (Array.isArray(invoice.payments) ? invoice.payments : []).map(payment => payment.date))
   ].filter(Boolean).sort();
-  const earliest = allDates[0] || new Date().toISOString().slice(0, 10);
-  const today = new Date().toISOString().slice(0, 10);
+  const earliest = allDates[0] || todayISO();
+  const today = todayISO();
 
   container.innerHTML = `
     <div class="section-heading reports-heading">
@@ -1482,16 +1638,16 @@ function renderReportsPage(container) {
       }))
     ).filter(payment => inRange(payment.date));
 
-    const sales = invoices.reduce((sum, invoice) => sum + (Number(invoice.total) || 0), 0);
-    const collections = payments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
-    const spending = expenses.reduce((sum, expense) => sum + (Number(expense.amount) || 0), 0);
+    const sales = invoices.reduce((sum, invoice) => sum + getDocumentMoney(invoice).total, 0);
+    const collections = payments.reduce((sum, payment) => sum + roundMoney(payment.amount), 0);
+    const spending = expenses.reduce((sum, expense) => sum + roundMoney(expense.amount), 0);
     const outstanding = invoices.reduce((sum, invoice) => sum + getInvoiceDue(invoice), 0);
     const netCash = collections - spending;
 
     const categoryTotals = {};
     expenses.forEach(expense => {
       const category = expense.category || "Uncategorised";
-      categoryTotals[category] = (categoryTotals[category] || 0) + (Number(expense.amount) || 0);
+      categoryTotals[category] = roundMoney((categoryTotals[category] || 0) + roundMoney(expense.amount));
     });
     const categoryRows = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1]);
 
@@ -1500,19 +1656,19 @@ function renderReportsPage(container) {
       const month = String(invoice.date || "").slice(0, 7);
       if (!month) return;
       monthMap[month] ||= { sales: 0, received: 0, expenses: 0 };
-      monthMap[month].sales += Number(invoice.total) || 0;
+      monthMap[month].sales += getDocumentMoney(invoice).total;
     });
     payments.forEach(payment => {
       const month = String(payment.date || "").slice(0, 7);
       if (!month) return;
       monthMap[month] ||= { sales: 0, received: 0, expenses: 0 };
-      monthMap[month].received += Number(payment.amount) || 0;
+      monthMap[month].received += roundMoney(payment.amount);
     });
     expenses.forEach(expense => {
       const month = String(expense.date || "").slice(0, 7);
       if (!month) return;
       monthMap[month] ||= { sales: 0, received: 0, expenses: 0 };
-      monthMap[month].expenses += Number(expense.amount) || 0;
+      monthMap[month].expenses += roundMoney(expense.amount);
     });
     const monthlyRows = Object.entries(monthMap).sort((a, b) => b[0].localeCompare(a[0]));
     const dateLabel = start || end ? `${start || "Beginning"} to ${end || "Today"}` : "All recorded dates";
@@ -1543,23 +1699,24 @@ function renderReportsPage(container) {
       <section class="reports-panel"><div class="reports-panel-heading"><h3>Invoice Status</h3><p>Current payment status of invoices issued in the selected period.</p></div>
         <div class="table-container"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Invoice Total</th><th>Received</th><th>Balance Due</th><th>Status</th></tr></thead><tbody>
         ${invoices.length ? invoices.slice().sort((a,b) => String(b.date || "").localeCompare(String(a.date || ""))).map(invoice => {
-          const paid = Number(invoice.paid) || 0;
+          const paid = roundMoney(invoice.paid);
           const due = getInvoiceDue(invoice);
-          const status = due <= 0 ? "Paid" : paid > 0 ? "Partially Paid" : "Unpaid";
-          return `<tr><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.customerName)}</td><td>${escapeHTML(invoice.date || "—")}</td><td>${CurrencyManager.format(invoice.total)}</td><td>${CurrencyManager.format(paid)}</td><td>${CurrencyManager.format(due)}</td><td>${status}</td></tr>`;
+          const status = invoicePaymentStatus(invoice);
+          return `<tr><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.customerName)}</td><td>${escapeHTML(invoice.date || "—")}</td><td>${CurrencyManager.format(getDocumentMoney(invoice).total)}</td><td>${CurrencyManager.format(paid)}</td><td>${CurrencyManager.format(due)}</td><td>${status}</td></tr>`;
         }).join("") : `<tr><td colspan="7" class="empty-state">No invoices in this date range.</td></tr>`}
         </tbody></table></div>
       </section>`;
+    addTableScrollHints(content);
 
     const exportButton = document.getElementById("exportReportsBtn");
     exportButton.onclick = () => {
       const rows = [
         ["Report", "Date", "Reference", "Customer / Vendor", "Category / Method", "Amount"],
-        ...invoices.map(invoice => ["Invoice", invoice.date, invoice.number, invoice.customerName, "Sales", Number(invoice.total) || 0]),
-        ...payments.map(payment => ["Payment", payment.date, payment.invoiceNumber, payment.customerName, payment.method || "", Number(payment.amount) || 0]),
-        ...expenses.map(expense => ["Expense", expense.date, expense.reference || "", expense.vendor || "", expense.category || "", Number(expense.amount) || 0])
+        ...invoices.map(invoice => ["Invoice", invoice.date, invoice.number, invoice.customerName, "Sales", getDocumentMoney(invoice).total.toFixed(2)]),
+        ...payments.map(payment => ["Payment", payment.date, payment.invoiceNumber, payment.customerName, payment.method || "", roundMoney(payment.amount).toFixed(2)]),
+        ...expenses.map(expense => ["Expense", expense.date, expense.reference || "", expense.vendor || "", expense.category || "", roundMoney(expense.amount).toFixed(2)])
       ];
-      const csv = rows.map(row => row.map(value => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+      const csv = rows.map(row => row.map(csvCell).join(",")).join("\r\n");
       const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -1580,11 +1737,12 @@ function renderReportsPage(container) {
   });
   document.getElementById("printReportsBtn").addEventListener("click", () => window.print());
   renderFilteredReports();
+  addTableScrollHints(container);
 }
 
 /* PAYMENT MANAGEMENT */
 function getInvoiceDue(invoice) {
-  return Math.max(0, (Number(invoice.total) || 0) - (Number(invoice.paid) || 0));
+  return Math.max(0, roundMoney(getDocumentMoney(invoice).total - roundMoney(invoice?.paid)));
 }
 
 function renderPaymentsPage(container) {
@@ -1597,9 +1755,9 @@ function renderPaymentsPage(container) {
       customerName: invoice.customerName
     }))
   ).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
-  const totalReceived = AppState.invoices.reduce((sum, invoice) => sum + (Number(invoice.paid) || 0), 0);
+  const totalReceived = AppState.invoices.reduce((sum, invoice) => sum + roundMoney(invoice.paid), 0);
   const totalOutstanding = AppState.invoices.reduce((sum, invoice) => sum + getInvoiceDue(invoice), 0);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
 
   container.innerHTML = `
     <div class="section-heading payments-heading"><div><h2>Payments</h2><p>Record customer payments and track outstanding invoice balances.</p></div></div>
@@ -1631,10 +1789,10 @@ function renderPaymentsPage(container) {
       <div class="payment-panel-heading"><h3>Outstanding Invoices</h3><p>Invoices that still have a balance due.</p></div>
       <div class="table-container"><table class="payments-table"><thead><tr><th>Invoice</th><th>Customer</th><th>Invoice Amount</th><th>Received</th><th>Balance Due</th><th>Status</th></tr></thead><tbody>
       ${outstandingInvoices.length ? outstandingInvoices.map(invoice => {
-        const paid = Number(invoice.paid) || 0;
+        const paid = roundMoney(invoice.paid);
         const due = getInvoiceDue(invoice);
-        const status = paid > 0 ? "Partially Paid" : "Unpaid";
-        return `<tr><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.customerName)}</td><td>${CurrencyManager.format(invoice.total)}</td><td>${CurrencyManager.format(paid)}</td><td>${CurrencyManager.format(due)}</td><td><span class="payment-status-pill ${paid > 0 ? "partial" : "unpaid"}">${status}</span></td></tr>`;
+        const status = invoicePaymentStatus(invoice);
+        return `<tr><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.customerName)}</td><td>${CurrencyManager.format(getDocumentMoney(invoice).total)}</td><td>${CurrencyManager.format(paid)}</td><td>${CurrencyManager.format(due)}</td><td><span class="payment-status-pill ${paid > 0 ? "partial" : "unpaid"}">${status}</span></td></tr>`;
       }).join("") : `<tr><td colspan="6" class="empty-state">No outstanding invoices.</td></tr>`}
       </tbody></table></div>
     </section>
@@ -1651,7 +1809,7 @@ function renderPaymentsPage(container) {
   invoiceSelect?.addEventListener("change", () => {
     const invoice = AppState.invoices.find(item => item.id === invoiceSelect.value);
     const due = invoice ? getInvoiceDue(invoice) : 0;
-    amountInput.max = due || "";
+    amountInput.max = due ? due.toFixed(2) : "";
     dueHint.textContent = invoice ? `Outstanding balance for ${invoice.number}: ${CurrencyManager.format(due)}` : "Select an invoice to see its outstanding balance.";
   });
 
@@ -1662,7 +1820,7 @@ function renderPaymentsPage(container) {
     const amount = Number(amountInput.value);
     const due = getInvoiceDue(invoice);
     if (!Number.isFinite(amount) || amount <= 0) return alert("Enter a payment amount greater than zero.");
-    if (amount > due + 0.000001) return alert(`Payment cannot exceed the outstanding balance of ${CurrencyManager.format(due)}.`);
+    if (roundMoney(amount) - due > 0.001) return alert(`Payment cannot exceed the outstanding balance of ${CurrencyManager.format(due)}.`);
     const payment = {
       id: makeId(),
       amount: Math.round(amount * 100) / 100,
@@ -1676,7 +1834,7 @@ function renderPaymentsPage(container) {
     if (!payment.date || !payment.method) return alert("Please enter the payment date and method.");
     invoice.payments = Array.isArray(invoice.payments) ? invoice.payments : [];
     invoice.payments.push(payment);
-    invoice.paid = Math.round(((Number(invoice.paid) || 0) + payment.amount) * 100) / 100;
+    invoice.paid = roundMoney(roundMoney(invoice.paid) + payment.amount);
     saveApplicationData();
     updateDashboard();
     alert(`Payment of ${CurrencyManager.format(payment.amount)} recorded successfully.`);
@@ -1686,6 +1844,7 @@ function renderPaymentsPage(container) {
   container.querySelectorAll("[data-print-receipt-payment]").forEach(button => {
     button.addEventListener("click", () => printPaymentReceipt(button.dataset.printReceiptInvoice, button.dataset.printReceiptPayment));
   });
+  addTableScrollHints(container);
 }
 
 function generateReceiptNumber() {
@@ -1705,8 +1864,8 @@ function printPaymentReceipt(invoiceId, paymentId) {
   saveApplicationData();
 
   const seller = invoice.sellerBusiness || AppState.business || {};
-  const cumulativeReceived = invoice.payments.slice(0, paymentIndex + 1).reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-  const balanceAfterPayment = Math.max(0, (Number(invoice.total) || 0) - cumulativeReceived);
+  const cumulativeReceived = roundMoney(invoice.payments.slice(0, paymentIndex + 1).reduce((sum, item) => sum + roundMoney(item.amount), 0));
+  const balanceAfterPayment = Math.max(0, roundMoney(getDocumentMoney(invoice).total - cumulativeReceived));
   const printWindow = window.open("", "_blank");
   if (!printWindow) return alert("Your browser blocked the receipt window. Allow pop-ups for this site and try again.");
 
@@ -1720,7 +1879,7 @@ function printPaymentReceipt(invoiceId, paymentId) {
 <main class="receipt"><header class="header"><section class="business"><h2>${escapeHTML(seller.name || "Your Business Name")}</h2>${seller.address ? `<p>${escapeHTML(seller.address).replace(/\n/g,"<br>")}</p>` : ""}${seller.phone ? `<p><strong>Phone:</strong> ${escapeHTML(seller.phone)}</p>` : ""}${seller.email ? `<p><strong>Email:</strong> ${escapeHTML(seller.email)}</p>` : ""}${seller.gstin ? `<p><strong>GSTIN:</strong> ${escapeHTML(seller.gstin)}</p>` : ""}</section><section class="title"><h1>PAYMENT RECEIPT</h1><span>Payment acknowledgement</span></section></header>
 <section class="receipt-meta"><div class="panel"><h3>Receipt Details</h3><p><strong>Receipt No:</strong> ${escapeHTML(payment.receiptNumber)}</p><p><strong>Receipt Date:</strong> ${escapeHTML(payment.date || "—")}</p><p><strong>Invoice No:</strong> ${escapeHTML(invoice.number || "—")}</p></div><div class="panel"><h3>Received From</h3><p><strong>${escapeHTML(invoice.customerName || "Customer")}</strong></p>${invoice.customerAddress ? `<p>${escapeHTML(invoice.customerAddress).replace(/\n/g,"<br>")}</p>` : ""}<p><strong>Customer GSTIN:</strong> ${escapeHTML(invoice.customerGSTIN || "—")}</p></div></section>
 <div class="amount"><span>Amount Received</span><strong>${CurrencyManager.format(payment.amount)}</strong></div>
-<table class="details"><tr><td>Payment Method</td><td>${escapeHTML(payment.method || "—")}</td></tr><tr><td>Transaction / Reference ID</td><td>${escapeHTML(payment.reference || "—")}</td></tr>${payment.notes ? `<tr><td>Notes</td><td>${escapeHTML(payment.notes)}</td></tr>` : ""}<tr><td>Invoice Total</td><td>${CurrencyManager.format(invoice.total)}</td></tr><tr><td>Total Received Against Invoice (including this payment)</td><td>${CurrencyManager.format(cumulativeReceived)}</td></tr></table>
+<table class="details"><tr><td>Payment Method</td><td>${escapeHTML(payment.method || "—")}</td></tr><tr><td>Transaction / Reference ID</td><td>${escapeHTML(payment.reference || "—")}</td></tr>${payment.notes ? `<tr><td>Notes</td><td>${escapeHTML(payment.notes)}</td></tr>` : ""}<tr><td>Invoice Total</td><td>${CurrencyManager.format(getDocumentMoney(invoice).total)}</td></tr><tr><td>Total Received Against Invoice (including this payment)</td><td>${CurrencyManager.format(cumulativeReceived)}</td></tr></table>
 <div class="balance"><strong>Balance Due After This Payment:</strong> ${CurrencyManager.format(balanceAfterPayment)}</div>
 <footer class="footer"><span>Thank you for your payment.</span><span class="signature">Authorised Signature</span></footer></main></body></html>`);
   printWindow.document.close();
@@ -1736,25 +1895,14 @@ function renderRecentInvoices() {
   }
 
   tbody.innerHTML = AppState.invoices.slice(0, 5).map(invoice => {
-    const due = Math.max(0, Number(invoice.total) - Number(invoice.paid || 0));
-
-    const status = due <= 0
-      ? "Paid"
-      : Number(invoice.paid) > 0
-        ? "Partially Paid"
-        : "Unpaid";
-
-    const statusClass = due <= 0
-      ? "paid"
-      : Number(invoice.paid) > 0
-        ? "partial"
-        : "unpaid";
+    const status = invoicePaymentStatus(invoice);
+    const statusClass = status === "Paid" ? "paid" : status === "Partially Paid" ? "partial" : "unpaid";
 
     return `<tr>
       <td>${escapeHTML(invoice.number)}</td>
       <td>${escapeHTML(invoice.customerName)}</td>
       <td>${escapeHTML(invoice.date)}</td>
-      <td>${CurrencyManager.format(invoice.total)}</td>
+      <td>${CurrencyManager.format(getDocumentMoney(invoice).total)}</td>
       <td><span class="payment-status-pill ${statusClass}">${status}</span></td>
     </tr>`;
   }).join("");
@@ -1774,21 +1922,27 @@ function printInvoice(invoiceId) {
   const sellerPhone = seller.phone || "";
   const sellerEmail = seller.email || "";
 
-  const rows = invoice.lines.map(line => `<tr>
+  const money = getDocumentMoney(invoice);
+  const rows = (invoice.lines || []).map(line => {
+    const normalized = normalizeLineAmounts(line);
+    return `<tr>
     <td>${escapeHTML(line.description)}</td>
     <td>${escapeHTML(line.hsn || "—")}</td>
-    <td class="number">${line.quantity}</td>
-    <td class="number">${CurrencyManager.format(line.rate)}</td>
-    <td class="number">${line.gstRate}%</td>
-    <td class="number">${CurrencyManager.format(line.taxable)}</td>
-    <td class="number">${CurrencyManager.format(line.tax)}</td>
-    <td class="number">${CurrencyManager.format(line.total)}</td>
-  </tr>`).join("");
+    <td class="number">${normalized.quantity}</td>
+    <td class="number">${CurrencyManager.format(normalized.rate)}</td>
+    <td class="number">${normalized.gstRate}%</td>
+    <td class="number">${CurrencyManager.format(normalized.taxable)}</td>
+    <td class="number">${CurrencyManager.format(normalized.tax)}</td>
+    <td class="number">${CurrencyManager.format(normalized.total)}</td>
+  </tr>`;
+  }).join("");
 
-  const taxRows = invoice.intraState
-    ? `<tr><td>CGST</td><td>${CurrencyManager.format(invoice.cgst)}</td></tr>
-       <tr><td>SGST</td><td>${CurrencyManager.format(invoice.sgst)}</td></tr>`
-    : `<tr><td>IGST</td><td>${CurrencyManager.format(invoice.igst)}</td></tr>`;
+  const taxRows = money.intraState
+    ? `<tr><td>CGST</td><td>${CurrencyManager.format(money.cgst)}</td></tr>
+       <tr><td>SGST</td><td>${CurrencyManager.format(money.sgst)}</td></tr>`
+    : `<tr><td>IGST</td><td>${CurrencyManager.format(money.igst)}</td></tr>`;
+  const logoSrc = safeImageSrc(seller.logo);
+  const qrSrc = safeImageSrc(seller.upiQr);
 
   const printWindow = window.open("", "_blank");
   if (!printWindow) {
@@ -1845,7 +1999,7 @@ function printInvoice(invoiceId) {
 <main class="invoice">
   <header class="topline">
     <section class="seller">
-      ${seller.logo ? `<img class="business-logo" src="${seller.logo}" alt="Business logo">` : ""}
+      ${logoSrc ? `<img class="business-logo" src="${escapeHTML(logoSrc)}" alt="Business logo">` : ""}
       <h2>${escapeHTML(sellerName)}</h2>
       ${sellerAddress ? `<p>${escapeHTML(sellerAddress).replace(/\n/g, "<br>")}</p>` : ""}
       ${sellerGSTIN ? `<p><strong>GSTIN:</strong> ${escapeHTML(sellerGSTIN)}</p>` : ""}
@@ -1882,14 +2036,14 @@ function printInvoice(invoiceId) {
 
   <div class="summary-wrap">
     <table class="summary">
-      <tr><td>Taxable Amount</td><td>${CurrencyManager.format(invoice.taxable)}</td></tr>
+      <tr><td>Taxable Amount</td><td>${CurrencyManager.format(money.taxable)}</td></tr>
       ${taxRows}
-      <tr class="grand"><td>Grand Total</td><td>${CurrencyManager.format(invoice.total)}</td></tr>
+      <tr class="grand"><td>Grand Total</td><td>${CurrencyManager.format(money.total)}</td></tr>
     </table>
   </div>
 
   <section class="notes"><strong>Notes / Terms:</strong><br>${escapeHTML(invoice.notes || "—").replace(/\n/g, "<br>")}</section>
-  ${(seller.bankAccountName || seller.bankName || seller.accountNumber || seller.ifsc || seller.upiId || seller.upiQr) ? `
+  ${(seller.bankAccountName || seller.bankName || seller.accountNumber || seller.ifsc || seller.upiId || qrSrc) ? `
   <section class="payment-details">
     <h3>Bank & Payment Details</h3>
     ${seller.bankAccountName ? `<p><strong>Account Holder:</strong> ${escapeHTML(seller.bankAccountName)}</p>` : ""}
@@ -1897,7 +2051,7 @@ function printInvoice(invoiceId) {
     ${seller.accountNumber ? `<p><strong>Account Number:</strong> ${escapeHTML(seller.accountNumber)}</p>` : ""}
     ${seller.ifsc ? `<p><strong>IFSC:</strong> ${escapeHTML(seller.ifsc)}</p>` : ""}
     ${seller.upiId ? `<p><strong>UPI ID:</strong> ${escapeHTML(seller.upiId)}</p>` : ""}
-    ${seller.upiQr ? `<div class="payment-qr"><div class="payment-qr-copy"><strong>Scan &amp; Pay</strong><span>Open any supported UPI app and scan this QR code to pay</span>${seller.upiId ? `<span><b>UPI ID:</b> ${escapeHTML(seller.upiId)}</span>` : ""}</div><img src="${seller.upiQr}" alt="Business UPI payment QR code"></div>` : ""}
+    ${qrSrc ? `<div class="payment-qr"><div class="payment-qr-copy"><strong>Scan &amp; Pay</strong><span>Open any supported UPI app and scan this QR code to pay</span>${seller.upiId ? `<span><b>UPI ID:</b> ${escapeHTML(seller.upiId)}</span>` : ""}</div><img src="${escapeHTML(qrSrc)}" alt="Business UPI payment QR code"></div>` : ""}
   </section>` : ""}
   <footer class="footer">
     <div class="muted">Thank you for your business.</div>
@@ -2130,8 +2284,23 @@ function renderTaxSettingsPage(container) {
 }
 /* BUSINESS SETTINGS */
 
+let pendingBusinessLogo = null;
+let pendingUpiQr = null;
+
+function currentLogoValue() {
+  return pendingBusinessLogo === null ? (AppState.business.logo || "") : pendingBusinessLogo;
+}
+
+function currentQrValue() {
+  return pendingUpiQr === null ? (AppState.business.upiQr || "") : pendingUpiQr;
+}
+
 function renderBusinessSettings(container) {
+  pendingBusinessLogo = null;
+  pendingUpiQr = null;
   const business = AppState.business || {};
+  const logoSrc = safeImageSrc(business.logo);
+  const qrSrc = safeImageSrc(business.upiQr);
   const states = INDIAN_STATES.map(state =>
     `<option value="${escapeHTML(state)}" ${business.state === state ? "selected" : ""}>${escapeHTML(state)}</option>`
   ).join("");
@@ -2174,7 +2343,7 @@ function renderBusinessSettings(container) {
               <input id="businessLogo" class="settings-file-input" type="file" accept="image/png,image/jpeg,image/webp">
             </div>
             <div class="settings-preview-panel" id="businessLogoPreview">
-              ${business.logo ? `<img src="${business.logo}" alt="Business logo preview" class="business-logo-preview">` : `<span class="settings-empty-preview">No logo uploaded yet</span>`}
+              ${logoSrc ? `<img src="${escapeHTML(logoSrc)}" alt="Business logo preview" class="business-logo-preview">` : `<span class="settings-empty-preview">No logo uploaded yet</span>`}
             </div>
           </div>
           <button type="button" id="removeBusinessLogoBtn" class="settings-remove-button">Remove logo</button>
@@ -2200,7 +2369,7 @@ function renderBusinessSettings(container) {
               <input id="upiQrImage" class="settings-file-input" type="file" accept="image/png,image/jpeg,image/webp">
             </div>
             <div class="settings-preview-panel settings-qr-preview-panel" id="upiQrPreview">
-              ${business.upiQr ? `<img src="${business.upiQr}" alt="UPI payment QR preview" class="business-qr-preview">` : `<span class="settings-empty-preview">No payment QR uploaded yet</span>`}
+              ${qrSrc ? `<img src="${escapeHTML(qrSrc)}" alt="UPI payment QR preview" class="business-qr-preview">` : `<span class="settings-empty-preview">No payment QR uploaded yet</span>`}
             </div>
           </div>
           <button type="button" id="removeUpiQrBtn" class="settings-remove-button">Remove UPI QR</button>
@@ -2231,15 +2400,18 @@ function renderBusinessSettings(container) {
     }
     const reader = new FileReader();
     reader.onload = () => {
-      AppState.business.logo = String(reader.result || "");
-      logoPreview.innerHTML = `<img src="${AppState.business.logo}" alt="Business logo preview" class="business-logo-preview">`;
+      pendingBusinessLogo = String(reader.result || "");
+      const previewSrc = safeImageSrc(pendingBusinessLogo);
+      logoPreview.innerHTML = previewSrc
+        ? `<img src="${escapeHTML(previewSrc)}" alt="Business logo preview" class="business-logo-preview">`
+        : `<span class="settings-empty-preview">No logo uploaded yet</span>`;
     };
     reader.onerror = () => alert("The logo could not be read. Please try another image.");
     reader.readAsDataURL(file);
   });
 
   document.getElementById("removeBusinessLogoBtn").addEventListener("click", () => {
-    AppState.business.logo = "";
+    pendingBusinessLogo = "";
     logoInput.value = "";
     logoPreview.innerHTML = `<span class="settings-empty-preview">No logo uploaded yet</span>`;
   });
@@ -2261,15 +2433,18 @@ function renderBusinessSettings(container) {
     }
     const reader = new FileReader();
     reader.onload = () => {
-      AppState.business.upiQr = String(reader.result || "");
-      qrPreview.innerHTML = `<img src="${AppState.business.upiQr}" alt="UPI payment QR preview" class="business-qr-preview">`;
+      pendingUpiQr = String(reader.result || "");
+      const previewSrc = safeImageSrc(pendingUpiQr);
+      qrPreview.innerHTML = previewSrc
+        ? `<img src="${escapeHTML(previewSrc)}" alt="UPI payment QR preview" class="business-qr-preview">`
+        : `<span class="settings-empty-preview">No payment QR uploaded yet</span>`;
     };
     reader.onerror = () => alert("The QR image could not be read. Please try another image.");
     reader.readAsDataURL(file);
   });
 
   document.getElementById("removeUpiQrBtn").addEventListener("click", () => {
-    AppState.business.upiQr = "";
+    pendingUpiQr = "";
     qrInput.value = "";
     qrPreview.innerHTML = `<span class="settings-empty-preview">No payment QR uploaded yet</span>`;
   });
@@ -2281,7 +2456,6 @@ function renderBusinessSettings(container) {
       alert("Please enter a valid 15-character GSTIN, or leave it blank.");
       return;
     }
-    const existingLogo = AppState.business.logo || "";
     AppState.business = {
       ...AppState.business,
       name: document.getElementById("businessName").value.trim(),
@@ -2290,8 +2464,8 @@ function renderBusinessSettings(container) {
       email: document.getElementById("businessEmail").value.trim(),
       state: document.getElementById("businessState").value,
       address: document.getElementById("businessAddress").value.trim(),
-      logo: existingLogo,
-      upiQr: AppState.business.upiQr || "",
+      logo: currentLogoValue(),
+      upiQr: currentQrValue(),
       bankAccountName: document.getElementById("bankAccountName").value.trim(),
       bankName: document.getElementById("bankName").value.trim(),
       accountNumber: document.getElementById("accountNumber").value.trim(),
@@ -2299,6 +2473,8 @@ function renderBusinessSettings(container) {
       upiId: document.getElementById("upiId").value.trim()
     };
     saveApplicationData();
+    pendingBusinessLogo = null;
+    pendingUpiQr = null;
     alert("Business, logo and payment details saved in this browser.");
   });
 }
@@ -2377,7 +2553,7 @@ function renderHelpSupportPage(container) {
         "category": "Invoices",
         "icon": "✏️",
         "title": "Can I edit or delete an invoice?",
-        "answer": "The invoice list displays Edit and Delete controls, but their complete behaviour is not currently available in this version. Before relying on either control, verify it in your copy of the app. Keep a separate record of issued invoices."
+        "answer": "Open Invoices and use Edit to change a saved invoice, or Delete to remove it after confirmation. If payments have already been recorded, the invoice total cannot be reduced below the amount received. Keep a separate record of issued invoices."
     },
     {
         "category": "GST & tax",
@@ -2550,8 +2726,8 @@ function renderHelpSupportPage(container) {
     {
         "category": "Quotations",
         "icon": "📄",
-        "title": "Can I create and send quotations yet?",
-        "answer": "The Quotations item is visible in the sidebar, but quotation creation and management are not implemented in the current version. Use the invoice workflow only for invoices; do not treat it as a quotation feature."
+        "title": "Can I create and manage quotations?",
+        "answer": "Open Quotations and choose Create Quotation. Add the customer, states, items and validity date, then save. Mark a quotation as Accepted before converting it into an invoice. The original quotation stays saved after conversion."
     },
     {
         "category": "Data & privacy",
@@ -2722,7 +2898,7 @@ function renderHelpSupportPage(container) {
       const blob = new Blob([json], { type: "application/json;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
-      const date = new Date().toISOString().slice(0, 10);
+      const date = todayISO();
       link.href = url;
       link.download = `open-invoice-studio-backup-${date}.json`;
       document.body.appendChild(link);
@@ -2836,7 +3012,7 @@ function renderHelpSupportPage(container) {
     const query = searchInput.value
       .trim()
       .toLocaleLowerCase()
-      .replace(/\\s+/g, " ");
+      .replace(/\s+/g, " ");
 
     let visibleCount = 0;
 
@@ -2845,7 +3021,7 @@ function renderHelpSupportPage(container) {
         article.dataset.helpSearch ||
         article.textContent ||
         ""
-      ).toLocaleLowerCase().replace(/\\s+/g, " ");
+      ).toLocaleLowerCase().replace(/\s+/g, " ");
 
       const matchesCategory =
         activeCategory === "All topics" ||

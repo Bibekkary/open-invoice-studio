@@ -4760,6 +4760,23 @@ table:has(#recentInvoices) th {
   color: #a1322b;
 }
 
+.table-scroll-hint {
+  display: none;
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .table-scroll-hint {
+    display: block;
+  }
+
+  .table-container {
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
 @media (max-width: 760px) {
   .data-backup-panel {
     padding: 17px;
