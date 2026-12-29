@@ -5,6 +5,32 @@ All notable changes to Open Invoice Studio are documented here.
 
 This project follows a simple version-based changelog format.
 
+## [1.2.0] - 2026-12-29
+
+### Fixed
+- Rounded GST amounts to paise so taxable value, CGST, SGST and the grand total add up.
+- Stopped fully paid invoices from remaining Partially Paid because of leftover fractional amounts.
+- Prevented invoice edits that would reduce the total below payments already received.
+- Fixed Create Invoice staying in edit mode, and invoice edits after a customer was deleted.
+- Allowed expired quotations to be saved without changing an old validity date.
+- Kept logo and UPI QR changes pending until Business Settings is saved, and rejected unsafe image values.
+- Refreshed Products & Services summary cards after catalogue changes.
+- Stopped receipt numbers from being reused after an invoice with payments is deleted.
+- Corrected Help search and outdated Help articles.
+
+### Added
+- Compact mobile navigation that closes after a page is chosen.
+- Stacked card layouts for tables and line-item editors on smaller screens.
+- Due-date validation, GSTIN structure checks, and duplicate-customer checks.
+- A lock on quotations that have already been converted to invoices.
+- Friendlier backup import errors that leave current data unchanged if import fails.
+- GST is not added on new invoices or quotations when the business is unregistered or on the composition scheme.
+
+### Notes
+- Saved documents keep the tax amounts already recorded.
+- Older invoices with a received amount but no payment date are included in report collections and grouped by the invoice date.
+- Existing browser data and backup files continue to load.
+
 ## [1.1.0] - 2026-12-11
 
 ### Added

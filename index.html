@@ -14,7 +14,8 @@
   <div class="app-layout">
 
     <!-- SIDEBAR -->
-    <aside class="sidebar">
+    <div class="nav-overlay" id="navOverlay" hidden></div>
+    <aside class="sidebar" id="appSidebar">
       <div class="brand">
         <div class="brand-icon">O</div>
         <div>
@@ -80,9 +81,12 @@
 
       <!-- TOP BAR -->
       <header class="topbar">
-        <div>
-          <div class="breadcrumb">Workspace / Dashboard</div>
-          <h1>Dashboard</h1>
+        <div class="topbar-title">
+          <button class="menu-toggle" id="menuToggle" type="button" aria-controls="appSidebar" aria-expanded="false" aria-label="Open menu">☰</button>
+          <div>
+            <div class="breadcrumb">Workspace / Dashboard</div>
+            <h1>Dashboard</h1>
+          </div>
         </div>
 
         <div class="top-actions">
@@ -252,7 +256,7 @@
     <input
       type="search"
       id="customerSearch"
-      placeholder="Search by name, phone or email..."
+      placeholder="Search by name, phone, email or GSTIN..."
       aria-label="Search customers"
     >
   </div>
@@ -274,10 +278,10 @@
       </select>
 
       <label for="customerPhone">Phone Number</label>
-      <input id="customerPhone" type="tel" maxlength="30">
+      <input id="customerPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30">
 
       <label for="customerEmail">Email Address</label>
-      <input id="customerEmail" type="email" maxlength="254">
+      <input id="customerEmail" type="email" inputmode="email" autocomplete="email" maxlength="254">
 
       <label for="customerTaxId">Tax Identification Number / GSTIN</label>
       <input id="customerTaxId" type="text" maxlength="50">

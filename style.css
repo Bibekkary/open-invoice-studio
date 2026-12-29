@@ -4800,3 +4800,277 @@ table:has(#recentInvoices) th {
     width: 100%;
   }
 }
+
+/* Responsive layout: phone, tablet, desktop */
+.menu-toggle,
+.nav-overlay {
+  display: none;
+}
+
+.topbar-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.menu-toggle {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1;
+}
+
+img, svg, video {
+  max-width: 100%;
+}
+
+@media (max-width: 1024px) {
+  .main-content {
+    padding: 0 20px;
+  }
+}
+
+@media (max-width: 900px) {
+  :root {
+    --sidebar-width: 0px;
+  }
+
+  .menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .nav-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 32, 28, 0.45);
+    z-index: 30;
+  }
+
+  .nav-overlay[hidden] {
+    display: none !important;
+  }
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(320px, 88vw);
+    height: 100vh;
+    padding: 18px 14px;
+    transform: translateX(-105%);
+    transition: transform 0.2s ease;
+    z-index: 40;
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+    border-bottom: none;
+  }
+
+  .sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .sidebar .navigation {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  .nav-link {
+    min-height: 44px;
+    font-size: 14px;
+    padding: 11px 13px;
+  }
+
+  .sidebar-footer {
+    display: block;
+  }
+
+  .main-content {
+    margin-left: 0;
+    padding: 0 16px 24px;
+  }
+
+  body.nav-open {
+    overflow: hidden;
+  }
+
+  .topbar {
+    min-height: 72px;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 12px 0;
+  }
+
+  .topbar h1 {
+    font-size: 22px;
+  }
+
+  input, select, textarea,
+  #invoiceForm input,
+  #invoiceForm select,
+  #invoiceForm textarea {
+    font-size: 16px !important;
+  }
+
+  button, .nav-link, .action-card, .primary-button {
+    min-height: 44px;
+  }
+
+  .invoice-form-grid,
+  .quotation-form-grid,
+  .payment-form-grid,
+  .expense-form-grid,
+  .products-form-grid,
+  .settings-fields-grid,
+  .tax-settings-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .table-scroll-hint {
+    display: none;
+  }
+
+  .table-container {
+    overflow: visible;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  table.responsive-table {
+    min-width: 0 !important;
+    width: 100%;
+  }
+
+  table.responsive-table thead {
+    display: none;
+  }
+
+  table.responsive-table,
+  table.responsive-table tbody,
+  table.responsive-table tr,
+  table.responsive-table td {
+    display: block;
+    width: 100%;
+  }
+
+  table.responsive-table tr {
+    margin: 0 0 12px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fff;
+  }
+
+  table.responsive-table td {
+    display: grid;
+    grid-template-columns: minmax(92px, 38%) 1fr;
+    gap: 8px;
+    padding: 8px 0;
+    border: none;
+    text-align: left;
+    white-space: normal;
+  }
+
+  table.responsive-table td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  table.responsive-table td[data-label=""]::before,
+  table.responsive-table td:not([data-label])::before {
+    content: none;
+  }
+
+  table.responsive-table td input,
+  table.responsive-table td select,
+  table.responsive-table td textarea {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .invoice-actions,
+  .quotation-actions,
+  .products-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 760px) {
+  .stats-grid,
+  .quick-actions-grid,
+  .products-summary-grid,
+  .quotation-summary-grid,
+  .payments-summary-grid,
+  .expenses-summary-grid,
+  .reports-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 360px) {
+  .main-content {
+    padding: 0 12px 20px;
+  }
+
+  table.responsive-table td {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  .menu-toggle,
+  .nav-overlay,
+  .sidebar,
+  .topbar,
+  .main-footer,
+  .table-scroll-hint {
+    display: none !important;
+  }
+
+  .main-content {
+    margin-left: 0;
+    padding: 0;
+  }
+
+  table.responsive-table,
+  table.responsive-table thead,
+  table.responsive-table tbody,
+  table.responsive-table tr,
+  table.responsive-table td {
+    display: revert;
+    width: auto;
+  }
+
+  table.responsive-table thead {
+    display: table-header-group;
+  }
+
+  table.responsive-table tr {
+    display: table-row;
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+
+  table.responsive-table td {
+    display: table-cell;
+  }
+
+  table.responsive-table td::before {
+    content: none;
+  }
+}

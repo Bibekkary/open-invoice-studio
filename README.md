@@ -22,6 +22,9 @@ Features
 - GST calculations --- Calculate line-item tax using the seller
   and customer states selected on a document. The app displays CGST
   and SGST for matching states, or IGST for different states.
+  Amounts are rounded to paise so the tax split and grand total add up.
+  If Tax Settings mark the business as not registered or on the
+  composition scheme, new invoices and quotations do not add GST.
 - Quotations --- Create, edit, print and manage quotations, then
   convert an accepted quotation into an invoice.
 - Payments and receipts --- Record payments against invoices and
@@ -94,8 +97,9 @@ record-keeping assistance, not as tax, legal, or accounting advice.
 The application's state-based CGST/SGST and IGST split is a simplified
 calculation. It does not independently determine place of supply,
 registration eligibility, exemptions, reverse charge, exports, special
-schemes, or other statutory exceptions. Tax settings do not verify a
-GSTIN or confirm compliance.
+schemes, or other statutory exceptions. GSTIN checks look at structure,
+state code and check digit, and can flag a mismatch with the selected
+state. They do not confirm registration with the GST portal.
 
 Users are responsible for checking customer and business details,
 HSN/SAC codes, applicable tax rates, and statutory obligations before
@@ -110,6 +114,10 @@ Current limitations
   transaction.
 - Tax calculations depend on the information entered by the user and
   should be reviewed before issuing documents.
+- The layout is usable on phone, tablet and desktop. On smaller screens,
+  use the menu button to open navigation, and tables are shown as stacked
+  cards so important details and actions stay available without scrolling
+  the page sideways.
 Contributing
 Suggestions, bug reports and improvements are welcome.
 

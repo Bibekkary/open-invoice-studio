@@ -150,6 +150,111 @@ function csvCell(value) {
   return `"${text.replace(/"/g, '""')}"`;
 }
 
+const GSTIN_STATE_CODES = {
+  "01": "Jammu and Kashmir", "02": "Himachal Pradesh", "03": "Punjab", "04": "Chandigarh",
+  "05": "Uttarakhand", "06": "Haryana", "07": "Delhi", "08": "Rajasthan", "09": "Uttar Pradesh",
+  "10": "Bihar", "11": "Sikkim", "12": "Arunachal Pradesh", "13": "Nagaland", "14": "Manipur",
+  "15": "Mizoram", "16": "Tripura", "17": "Meghalaya", "18": "Assam", "19": "West Bengal",
+  "20": "Jharkhand", "21": "Odisha", "22": "Chhattisgarh", "23": "Madhya Pradesh", "24": "Gujarat",
+  "26": "Dadra and Nagar Haveli and Daman and Diu", "27": "Maharashtra", "29": "Karnataka",
+  "30": "Goa", "31": "Lakshadweep", "32": "Kerala", "33": "Tamil Nadu", "34": "Puducherry",
+  "35": "Andaman and Nicobar Islands", "36": "Telangana", "37": "Andhra Pradesh", "38": "Ladakh"
+};
+
+function gstinCheckDigit(gstin14) {
+  const chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  let factor = 1;
+  let sum = 0;
+  for (let i = 0; i < 14; i++) {
+    const codePoint = chars.indexOf(gstin14[i]);
+    if (codePoint < 0) return "";
+    let digit = factor * codePoint;
+    factor = factor === 1 ? 2 : 1;
+    digit = Math.floor(digit / 36) + (digit % 36);
+    sum += digit;
+  }
+  return chars[(36 - (sum % 36)) % 36];
+}
+
+function validateGstin(value) {
+  const gstin = String(value || "").trim().toUpperCase();
+  if (!gstin) return { ok: true, gstin: "", state: "" };
+  if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) {
+    return { ok: false, gstin, message: "Enter a valid 15-character GSTIN: 2-digit state code, PAN, entity code, Z, and check digit." };
+  }
+  const state = GSTIN_STATE_CODES[gstin.slice(0, 2)];
+  if (!state) return { ok: false, gstin, message: "This GSTIN starts with an unknown state code." };
+  if (gstinCheckDigit(gstin.slice(0, 14)) !== gstin[14]) {
+    return { ok: false, gstin, message: "This GSTIN check digit is not valid. Check the number and try again." };
+  }
+  return { ok: true, gstin, state };
+}
+
+function gstinStateMismatch(gstin, selectedState) {
+  const result = validateGstin(gstin);
+  if (!result.ok || !result.state || !selectedState) return "";
+  return result.state === selectedState ? "" : `This GSTIN belongs to ${result.state}, but the selected state is ${selectedState}.`;
+}
+
+function gstCollectionEnabled() {
+  const settings = AppState.taxSettings || {};
+  return settings.gstRegistered !== false && settings.registrationType !== "Composition";
+}
+
+function documentHasGst(doc) {
+  if (!doc) return false;
+  if (roundMoney(doc.tax) > 0) return true;
+  return (doc.lines || []).some(line => Number(line.gstRate) > 0);
+}
+
+function convertedInvoiceForQuote(quote) {
+  if (!quote) return null;
+  return AppState.invoices.find(invoice => invoice.sourceQuotationId === quote.id)
+    || (quote.convertedInvoiceNumber ? AppState.invoices.find(invoice => invoice.number === quote.convertedInvoiceNumber) : null);
+}
+
+function reportCollections() {
+  const rows = [];
+  AppState.invoices.forEach(invoice => {
+    const payments = Array.isArray(invoice.payments) ? invoice.payments : [];
+    payments.forEach(payment => {
+      rows.push({
+        ...payment,
+        invoiceNumber: invoice.number,
+        customerName: invoice.customerName,
+        dateKnown: Boolean(payment.date)
+      });
+    });
+    const recorded = roundMoney(payments.reduce((sum, payment) => sum + roundMoney(payment.amount), 0));
+    const gap = roundMoney(roundMoney(invoice.paid) - recorded);
+    if (gap > 0.001) {
+      rows.push({
+        id: `legacy-paid-${invoice.id}`,
+        amount: gap,
+        date: invoice.date || "",
+        method: "Received amount without payment details",
+        invoiceNumber: invoice.number,
+        customerName: invoice.customerName,
+        dateKnown: false,
+        legacyPaid: true
+      });
+    }
+  });
+  return rows;
+}
+
+function friendlyBackupError(error) {
+  const raw = String(error && error.message || "");
+  if (error instanceof SyntaxError || /JSON|Unexpected token|Unexpected end/i.test(raw)) {
+    return "This file is not a readable backup. Choose an Open Invoice Studio backup file and try again. Your current data was not changed.";
+  }
+  if (/valid Open Invoice Studio backup/i.test(raw)) {
+    return "This does not appear to be an Open Invoice Studio backup file. Your current data was not changed.";
+  }
+  if (/could not store this backup/i.test(raw)) return raw;
+  return "The selected file could not be restored. Your current data was not changed.";
+}
+
 function customerSelectOptions(selectedId = "", fallbackName = "") {
   const options = AppState.customers.map(customer =>
     `<option value="${escapeHTML(customer.id)}" ${customer.id === selectedId ? "selected" : ""}>${escapeHTML(customer.name)}${customer.taxId ? " — " + escapeHTML(customer.taxId) : ""}</option>`
@@ -266,6 +371,7 @@ function showPage(pageName, title = pageName) {
   }
 
   addTableScrollHints();
+  setMobileNavOpen(false);
 }
 
 function addTableScrollHints(root = document) {
@@ -276,6 +382,47 @@ function addTableScrollHints(root = document) {
     hint.textContent = "Swipe sideways to see more columns.";
     container.parentNode?.insertBefore(hint, container);
   });
+  enhanceResponsiveTables(root);
+  applyMobileInputHints(root);
+}
+
+function enhanceResponsiveTables(root = document) {
+  root.querySelectorAll("table").forEach(table => {
+    const headers = Array.from(table.querySelectorAll("thead th")).map(th => th.textContent.trim());
+    table.classList.add("responsive-table");
+    table.querySelectorAll("tbody tr").forEach(row => {
+      Array.from(row.children).forEach((cell, index) => {
+        if (cell.tagName === "TD" && headers[index]) cell.setAttribute("data-label", headers[index]);
+      });
+    });
+  });
+}
+
+function applyMobileInputHints(root = document) {
+  root.querySelectorAll("input, select, textarea").forEach(field => {
+    if (field.matches("input[type=number], .item-quantity, .item-rate, .quote-line-quantity, .quote-line-rate, #paymentAmount, #expenseAmount, #productRate")) {
+      field.setAttribute("inputmode", "decimal");
+    }
+    if (field.matches("input[type=tel], #customerPhone, #businessPhone")) {
+      field.setAttribute("inputmode", "tel");
+    }
+    if (field.matches("input[type=email], #customerEmail, #businessEmail")) {
+      field.setAttribute("inputmode", "email");
+    }
+  });
+}
+
+function setMobileNavOpen(open) {
+  const sidebar = document.getElementById("appSidebar");
+  const overlay = document.getElementById("navOverlay");
+  const toggle = document.getElementById("menuToggle");
+  document.body.classList.toggle("nav-open", open);
+  if (sidebar) sidebar.classList.toggle("is-open", open);
+  if (overlay) overlay.hidden = !open;
+  if (toggle) {
+    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+  }
 }
 
 function initialiseSidebarNavigation() {
@@ -297,7 +444,16 @@ function initialiseSidebarNavigation() {
       const label = getNavLabel(link);
       if (label === "Create Invoice") startNewInvoice();
       else showPage(label, label);
+      setMobileNavOpen(false);
     });
+  });
+
+  document.getElementById("menuToggle")?.addEventListener("click", () => {
+    setMobileNavOpen(!document.body.classList.contains("nav-open"));
+  });
+  document.getElementById("navOverlay")?.addEventListener("click", () => setMobileNavOpen(false));
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") setMobileNavOpen(false);
   });
 
   document.getElementById("createInvoiceBtn")?.addEventListener("click", () => startNewInvoice());
@@ -387,6 +543,27 @@ function saveCustomerFromForm() {
     notes: document.getElementById("customerNotes").value.trim()
   };
   if (!customer.name) return alert("Please enter the customer name.");
+  if (customer.taxId) {
+    const gstinCheck = validateGstin(customer.taxId);
+    const previous = AppState.customers.find(item => item.id === customer.id);
+    const gstinUnchanged = previous && String(previous.taxId || "").toUpperCase() === customer.taxId;
+    if (!gstinCheck.ok && !gstinUnchanged) return alert(gstinCheck.message);
+    if (gstinCheck.ok) customer.taxId = gstinCheck.gstin;
+    const duplicateGstin = AppState.customers.find(item =>
+      item.id !== customer.id && String(item.taxId || "").toUpperCase() === customer.taxId
+    );
+    if (duplicateGstin) return alert(`Another customer already uses GSTIN ${customer.taxId}.`);
+  }
+  const sameName = AppState.customers.find(item =>
+    item.id !== customer.id && String(item.name || "").trim().toLowerCase() === customer.name.toLowerCase()
+  );
+  const samePhone = customer.phone && AppState.customers.find(item =>
+    item.id !== customer.id && String(item.phone || "").trim() === customer.phone
+  );
+  if (sameName || samePhone) {
+    const reason = sameName && samePhone ? "name and phone number" : sameName ? "name" : "phone number";
+    if (!confirm(`Another customer already has this ${reason}. Save this customer anyway?`)) return;
+  }
 
   const index = AppState.customers.findIndex(item => item.id === customer.id);
   if (index >= 0) AppState.customers[index] = customer;
@@ -793,8 +970,15 @@ function renderInvoiceForm(container) {
     : null;
   const customers = customerSelectOptions(editingInvoice?.customerId || "", editingInvoice?.customerName || "");
 
+  const keepExistingGst = Boolean(editingInvoice && documentHasGst(editingInvoice));
+  const collectGst = gstCollectionEnabled() || keepExistingGst;
+  const gstNotice = !gstCollectionEnabled()
+    ? `<div class="tax-inline-warning" role="status">${keepExistingGst ? "This saved invoice already includes GST, so editing keeps the tax amounts already recorded. New invoices will not add GST while the business is unregistered or on the composition scheme." : "This business is marked unregistered or on the composition scheme, so new invoices do not add GST."}</div>`
+    : "";
+
   container.innerHTML = `
     <div class="section-heading"><h2>${AppState.editingInvoiceId ? "Edit GST Invoice" : "Create GST Invoice"}</h2><p>Enter invoice details and items. GST is calculated from the selected states.</p></div>
+    ${gstNotice}
     <form id="invoiceForm">
       <div class="invoice-form-grid">
         <div><label for="invoiceNumber">Invoice Number</label><input id="invoiceNumber" value="${escapeHTML(nextInvoiceNumber())}" required></div>
@@ -834,7 +1018,9 @@ function renderInvoiceForm(container) {
         row.querySelector(".item-description").value = product.name;
         row.querySelector(".item-hsn").value = product.hsn || "";
         row.querySelector(".item-rate").value = Number(product.rate || 0).toFixed(2);
-        row.querySelector(".item-gst").value = String(product.gstRate ?? 18);
+        if (!row.querySelector(".item-gst").disabled) {
+          row.querySelector(".item-gst").value = String(product.gstRate ?? 18);
+        }
       }
       updateInvoiceTotals();
     } else {
@@ -879,6 +1065,7 @@ function renderInvoiceForm(container) {
         row.querySelector(".item-quantity").value = Number(line.quantity ?? 1);
         row.querySelector(".item-rate").value = roundMoney(line.rate ?? 0).toFixed(2);
         row.querySelector(".item-gst").value = String(line.gstRate ?? 18);
+        row.querySelector(".item-gst").disabled = !(gstCollectionEnabled() || documentHasGst(existing));
         if (row.querySelector(".item-product-select")) {
           row.querySelector(".item-product-select").value = line.productId || "";
         }
@@ -911,7 +1098,12 @@ function addInvoiceItemRow() {
     <td><select class="item-gst"><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18" selected>18%</option><option value="28">28%</option></select></td>
     <td class="item-taxable">₹0.00</td>
     <td><button type="button" data-remove-item aria-label="Remove item">×</button></td>`;
-  row.querySelector(".item-gst").value = String(AppState.taxSettings?.defaultGstRate ?? 18);
+  const editingInvoice = AppState.editingInvoiceId
+    ? AppState.invoices.find(item => item.id === AppState.editingInvoiceId)
+    : null;
+  const collectGst = gstCollectionEnabled() || documentHasGst(editingInvoice);
+  row.querySelector(".item-gst").value = collectGst ? String(AppState.taxSettings?.defaultGstRate ?? 18) : "0";
+  row.querySelector(".item-gst").disabled = !collectGst;
   tbody.appendChild(row);
   updateInvoiceTotals();
 }
@@ -923,7 +1115,13 @@ function getInvoiceLines() {
     productId: row.dataset.productId || "",
     quantity: row.querySelector(".item-quantity").value,
     rate: row.querySelector(".item-rate").value,
-    gstRate: row.querySelector(".item-gst").value
+    gstRate: (() => {
+      const editingInvoice = AppState.editingInvoiceId
+        ? AppState.invoices.find(item => item.id === AppState.editingInvoiceId)
+        : null;
+      if (!gstCollectionEnabled() && !documentHasGst(editingInvoice)) return 0;
+      return row.querySelector(".item-gst").value;
+    })()
   }));
 }
 
@@ -1000,6 +1198,17 @@ function saveInvoiceFromForm(event) {
 
   if (!customer) return alert("Please select a customer.");
   if (!sellerState || !buyerState) return alert("Please select both business and customer states.");
+  const invoiceDate = document.getElementById("invoiceDate").value;
+  const dueDate = document.getElementById("invoiceDueDate").value;
+  if (dueDate && invoiceDate && dueDate < invoiceDate) {
+    return alert("The due date cannot be earlier than the invoice date.");
+  }
+  const sellerGstinWarning = gstinStateMismatch(AppState.business?.gstin, sellerState);
+  const buyerGstinWarning = gstinStateMismatch(customer.taxId, buyerState);
+  if (sellerGstinWarning || buyerGstinWarning) {
+    const proceed = confirm(`${[sellerGstinWarning, buyerGstinWarning].filter(Boolean).join("\n")}\n\nSave this invoice anyway?`);
+    if (!proceed) return;
+  }
   if (!lines.length || lines.some(line => !line.description || line.quantity <= 0)) {
     return alert("Enter a description and valid quantity for every item.");
   }
@@ -1240,6 +1449,7 @@ function renderQuotationsPage(container) {
 
     <section class="quotation-panel" id="quotationFormPanel" hidden>
       <div class="quotation-panel-heading"><div><h3 id="quotationFormTitle">Create New Quotation</h3><p>Enter the customer, validity period and items for this estimate.</p></div><button type="button" class="quotation-close-button" id="closeQuotationForm" aria-label="Close quotation form">×</button></div>
+      <div id="quotationLockNotice" class="tax-inline-warning" hidden></div>
       <form id="quotationForm">
         <input type="hidden" id="quotationId">
         <div class="quotation-form-grid">
@@ -1275,7 +1485,14 @@ function renderQuotationsPage(container) {
   function addRow(line = {}) {
     const row = document.createElement("tr");
     row.innerHTML = `<td><input class="quote-line-description" type="text" maxlength="160" placeholder="Item / service" required value="${escapeHTML(line.description || "")}"></td><td><input class="quote-line-hsn" type="text" maxlength="20" placeholder="HSN/SAC" value="${escapeHTML(line.hsn || "")}"></td><td><input class="quote-line-quantity" type="number" min="0.01" step="0.01" value="${Number(line.quantity ?? 1)}" required></td><td><input class="quote-line-rate" type="number" min="0" step="0.01" value="${Number(line.rate ?? 0)}" required></td><td><select class="quote-line-gst"><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option><option value="28">28%</option></select></td><td class="quote-line-taxable">${CurrencyManager.format(0)}</td><td><button type="button" class="quote-remove-item" aria-label="Remove item" title="Remove item">×</button></td>`;
-    row.querySelector(".quote-line-gst").value = String(line.gstRate ?? AppState.taxSettings?.defaultGstRate ?? 18);
+    const editingQuote = AppState.editingQuotationId
+      ? AppState.quotations.find(item => item.id === AppState.editingQuotationId)
+      : null;
+    const collectGst = gstCollectionEnabled() || documentHasGst(editingQuote);
+    row.querySelector(".quote-line-gst").value = collectGst
+      ? String(line.gstRate ?? AppState.taxSettings?.defaultGstRate ?? 18)
+      : "0";
+    row.querySelector(".quote-line-gst").disabled = !collectGst;
     itemsBody.appendChild(row);
     updateTotals();
   }
@@ -1287,7 +1504,13 @@ function renderQuotationsPage(container) {
         hsn: row.querySelector(".quote-line-hsn").value.trim(),
         quantity: row.querySelector(".quote-line-quantity").value,
         rate: row.querySelector(".quote-line-rate").value,
-        gstRate: row.querySelector(".quote-line-gst").value
+        gstRate: (() => {
+          const editingQuote = AppState.editingQuotationId
+            ? AppState.quotations.find(item => item.id === AppState.editingQuotationId)
+            : null;
+          if (!gstCollectionEnabled() && !documentHasGst(editingQuote)) return 0;
+          return row.querySelector(".quote-line-gst").value;
+        })()
       });
     });
   }
@@ -1309,6 +1532,7 @@ function renderQuotationsPage(container) {
   }
 
   function resetForm() {
+    form.hidden = false;
     form.reset();
     document.getElementById("quotationId").value = "";
     document.getElementById("quotationNumber").value = nextQuotationNumber();
@@ -1325,7 +1549,37 @@ function renderQuotationsPage(container) {
 
   function openForm(quote = null) {
     resetForm();
+    const lockNotice = document.getElementById("quotationLockNotice");
+    if (lockNotice) {
+      lockNotice.hidden = true;
+      lockNotice.innerHTML = "";
+    }
+    if (!gstCollectionEnabled() && lockNotice && !(quote && documentHasGst(quote))) {
+      lockNotice.hidden = false;
+      lockNotice.textContent = quote && documentHasGst(quote)
+        ? ""
+        : "This business is marked unregistered or on the composition scheme, so new quotations do not add GST.";
+    } else if (quote && !gstCollectionEnabled() && documentHasGst(quote) && lockNotice) {
+      lockNotice.hidden = false;
+      lockNotice.textContent = "This saved quotation already includes GST, so editing keeps the tax amounts already recorded. New quotations will not add GST while the business is unregistered or on the composition scheme.";
+    }
     if (quote) {
+      const convertedInvoice = convertedInvoiceForQuote(quote);
+      if (convertedInvoice) {
+        panel.hidden = false;
+        if (lockNotice) {
+          lockNotice.hidden = false;
+          lockNotice.innerHTML = `This quotation was converted to invoice ${escapeHTML(convertedInvoice.number)}. It can no longer be edited, so it stays the same as that invoice. <button type="button" class="text-button" id="openConvertedInvoiceBtn">Open invoice</button>`;
+          document.getElementById("openConvertedInvoiceBtn")?.addEventListener("click", () => {
+            AppState.editingInvoiceId = convertedInvoice.id;
+            showPage("Create Invoice");
+          });
+        }
+        form.hidden = true;
+        panel.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      form.hidden = false;
       AppState.editingQuotationId = quote.id;
       document.getElementById("quotationId").value = quote.id;
       document.getElementById("quotationNumber").value = quote.number || "";
@@ -1428,6 +1682,15 @@ function renderQuotationsPage(container) {
     const validUntil = document.getElementById("quotationValidUntil").value;
     if (!customer) return alert("Please select a customer.");
     if (!sellerState || !buyerState) return alert("Please select both business and customer states.");
+    if (existingQuote && convertedInvoiceForQuote(existingQuote)) {
+      return alert("This quotation has already been converted to an invoice, so it can no longer be edited.");
+    }
+    const sellerGstinWarning = gstinStateMismatch(AppState.business?.gstin, sellerState);
+    const buyerGstinWarning = gstinStateMismatch(customer.taxId, buyerState);
+    if (sellerGstinWarning || buyerGstinWarning) {
+      const proceed = confirm(`${[sellerGstinWarning, buyerGstinWarning].filter(Boolean).join("\n")}\n\nSave this quotation anyway?`);
+      if (!proceed) return;
+    }
     if (AppState.taxSettings?.requireHsn && lines.some(line => !line.hsn)) return alert("HSN/SAC is required by your Tax Settings. Enter it for every quotation item.");
     if (!lines.length || lines.some(line => !line.description || !Number.isFinite(line.quantity) || line.quantity <= 0 || !Number.isFinite(line.rate) || line.rate < 0)) return alert("Enter a description, positive quantity and valid rate for every item.");
     if (lines.some(line => line.rate > 999999999.99 || line.quantity > 999999999.99)) return alert("Enter a quantity and rate of 999,999,999.99 or less.");
@@ -1631,7 +1894,7 @@ function renderReportsPage(container) {
         <button type="button" class="primary-button" id="applyReportFilterBtn">Apply Filter</button>
         <button type="button" id="resetReportFilterBtn">All Dates</button>
       </div>
-      <p class="reports-filter-note">Reports use invoice dates for sales, actual payment dates for collections, and expense dates for spending.</p>
+      <p class="reports-filter-note">Reports use invoice dates for sales, actual payment dates for collections, and expense dates for spending. If an older invoice has a received amount but no payment date, that amount is included in collections and grouped by the invoice date.</p>
     </section>
     <div id="reportsContent" aria-live="polite"></div>`;
 
@@ -1649,11 +1912,8 @@ function renderReportsPage(container) {
     const inRange = date => Boolean(date) && (!start || date >= start) && (!end || date <= end);
     const invoices = AppState.invoices.filter(invoice => inRange(invoice.date));
     const expenses = AppState.expenses.filter(expense => inRange(expense.date));
-    const payments = AppState.invoices.flatMap(invoice =>
-      (Array.isArray(invoice.payments) ? invoice.payments : []).map(payment => ({
-        ...payment, invoiceNumber: invoice.number, customerName: invoice.customerName
-      }))
-    ).filter(payment => inRange(payment.date));
+    const payments = reportCollections().filter(payment => inRange(payment.date));
+    const undatedLegacy = payments.some(payment => payment.legacyPaid);
 
     const sales = invoices.reduce((sum, invoice) => sum + getDocumentMoney(invoice).total, 0);
     const collections = payments.reduce((sum, payment) => sum + roundMoney(payment.amount), 0);
@@ -1699,6 +1959,7 @@ function renderReportsPage(container) {
         <article class="reports-summary-card"><span>Net Cash Flow</span><strong>${CurrencyManager.format(netCash)}</strong><small>Received minus expenses</small></article>
       </div>
       <div class="reports-period-label">Showing: ${escapeHTML(dateLabel)}</div>
+      ${undatedLegacy ? `<p class="reports-filter-note">Some older invoices have a received amount but no payment date. Those amounts are included here and grouped by the invoice date.</p>` : ""}
       <section class="reports-panel"><div class="reports-panel-heading"><h3>Monthly Summary</h3><p>Sales are grouped by invoice date; receipts and expenses by transaction date.</p></div>
         <div class="table-container"><table><thead><tr><th>Month</th><th>Sales Invoiced</th><th>Payments Received</th><th>Expenses</th><th>Net Cash Flow</th></tr></thead><tbody>
         ${monthlyRows.length ? monthlyRows.map(([month, values]) => `<tr><td>${escapeHTML(month)}</td><td>${CurrencyManager.format(values.sales)}</td><td>${CurrencyManager.format(values.received)}</td><td>${CurrencyManager.format(values.expenses)}</td><td>${CurrencyManager.format(values.received - values.expenses)}</td></tr>`).join("") : `<tr><td colspan="5" class="empty-state">No transactions in this date range.</td></tr>`}
@@ -2287,11 +2548,11 @@ function renderTaxSettingsPage(container) {
     warning.hidden = !isComposition && isRegistered;
     if (!isRegistered) {
       warning.hidden = false;
-      warning.textContent = "You have marked this business as not registered. The registration status is informational only: the current invoice and quotation forms still calculate GST according to each line item's selected rate. Review the applicable rules before issuing documents.";
+      warning.textContent = "You have marked this business as not registered. New invoices and quotations will not add GST. Saved documents keep the tax amounts already recorded.";
       warning.classList.add("tax-warning-neutral");
     } else if (isComposition) {
       warning.hidden = false;
-      warning.textContent = "Composition taxpayers may have restrictions on collecting tax and issuing tax invoices. This app does not enforce composition-scheme rules or prevent GST calculations. Verify your obligations before using it for a transaction.";
+      warning.textContent = "Composition taxpayers generally cannot collect GST on invoices. New invoices and quotations will not add GST. Saved documents keep the tax amounts already recorded. Verify your obligations before using this for a transaction.";
       warning.classList.remove("tax-warning-neutral");
     } else {
       warning.hidden = true;
@@ -2502,9 +2763,16 @@ function renderBusinessSettings(container) {
   document.getElementById("businessSettingsForm").addEventListener("submit", event => {
     event.preventDefault();
     const gstin = document.getElementById("businessGSTIN").value.trim().toUpperCase();
-    if (gstin && !/^[0-9A-Z]{15}$/.test(gstin)) {
-      alert("Please enter a valid 15-character GSTIN, or leave it blank.");
-      return;
+    const businessState = document.getElementById("businessState").value;
+    if (gstin) {
+      const gstinCheck = validateGstin(gstin);
+      const gstinUnchanged = String(AppState.business.gstin || "").toUpperCase() === gstin;
+      if (!gstinCheck.ok && !gstinUnchanged) {
+        alert(gstinCheck.message);
+        return;
+      }
+      const mismatch = gstinStateMismatch(gstin, businessState);
+      if (mismatch && !confirm(`${mismatch}\n\nSave these business details anyway?`)) return;
     }
     AppState.business = {
       ...AppState.business,
@@ -2982,7 +3250,12 @@ function renderHelpSupportPage(container) {
     }
 
     try {
-      const backup = JSON.parse(await file.text());
+      let backup;
+      try {
+        backup = JSON.parse(await file.text());
+      } catch (parseError) {
+        throw new SyntaxError("invalid backup json");
+      }
       const data = backup && backup.data;
       const validFormat = backup && backup.format === "open-invoice-studio-backup" && backup.backupVersion === 1;
       const validData = data &&
@@ -3046,7 +3319,7 @@ function renderHelpSupportPage(container) {
       alert("Backup restored successfully.");
     } catch (error) {
       console.error("Backup import failed:", error);
-      backupStatus.textContent = error.message || "The selected file could not be restored.";
+      backupStatus.textContent = friendlyBackupError(error);
       backupStatus.className = "data-backup-status is-error";
     } finally {
       backupFileInput.value = "";
@@ -3150,6 +3423,8 @@ function initialiseApplication() {
   initialiseSidebarNavigation();
   initialiseCustomerManagement();
   updateDashboard();
+  applyMobileInputHints();
+  enhanceResponsiveTables();
   console.log(`${APP_CONFIG.name} v${APP_CONFIG.version} initialised.`);
 }
 
