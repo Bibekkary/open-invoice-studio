@@ -72,6 +72,14 @@ function escapeHTML(value) {
   }[character]));
 }
 
+function moneyMarkup(amount) {
+  return escapeHTML(CurrencyManager.format(amount)).replace(/,/g, ",<wbr>");
+}
+
+function setMoneyText(element, amount) {
+  if (element) element.innerHTML = moneyMarkup(amount);
+}
+
 function roundMoney(amount) {
   const value = Number(amount);
   if (!Number.isFinite(value)) return 0;
@@ -308,9 +316,9 @@ function updateDashboard() {
   const outstandingEl = document.getElementById("outstandingAmount");
   const customersEl = document.getElementById("totalCustomers");
 
-  if (totalEl) totalEl.textContent = CurrencyManager.format(total);
-  if (receivedEl) receivedEl.textContent = CurrencyManager.format(received);
-  if (outstandingEl) outstandingEl.textContent = CurrencyManager.format(outstanding);
+  setMoneyText(totalEl, total);
+  setMoneyText(receivedEl, received);
+  setMoneyText(outstandingEl, outstanding);
   if (customersEl) customersEl.textContent = AppState.customers.length;
   renderRecentInvoices();
   addTableScrollHints();
@@ -387,12 +395,26 @@ function addTableScrollHints(root = document) {
 }
 
 function enhanceResponsiveTables(root = document) {
-  root.querySelectorAll("table").forEach(table => {
+  const tables = [];
+  if (root && root.matches && root.matches("table")) tables.push(root);
+  if (root && root.querySelectorAll) root.querySelectorAll("table").forEach(table => tables.push(table));
+  tables.forEach(table => {
     const headers = Array.from(table.querySelectorAll("thead th")).map(th => th.textContent.trim());
     table.classList.add("responsive-table");
+    if (table.querySelector(".item-description, .quote-line-description")) {
+      table.classList.add("line-item-table");
+    }
     table.querySelectorAll("tbody tr").forEach(row => {
       Array.from(row.children).forEach((cell, index) => {
-        if (cell.tagName === "TD" && headers[index]) cell.setAttribute("data-label", headers[index]);
+        if (cell.tagName !== "TD") return;
+        const header = headers[index] || "";
+        const isRemove = Boolean(cell.querySelector("[data-remove-item], .quote-remove-item"));
+        cell.setAttribute("data-label", header || (isRemove ? "Remove" : ""));
+        if (cell.querySelector("button")) cell.classList.add("card-actions");
+        const removeButton = cell.querySelector("[data-remove-item], .quote-remove-item");
+        if (removeButton && removeButton.textContent.trim() === "×") {
+          removeButton.textContent = "Remove";
+        }
       });
     });
   });
@@ -711,7 +733,7 @@ function renderProductsPage(container) {
         <span class="products-count" id="productsCount">${AppState.products.length} items</span>
       </div>
       <div class="products-toolbar">
-        <input type="search" id="productsSearch" placeholder="Search name, SKU, category or HSN/SAC..." aria-label="Search products and services">
+        <input type="search" id="productsSearch" placeholder="Name, SKU, category or HSN" aria-label="Search products and services">
         <select id="productsStatusFilter" aria-label="Filter catalogue status">
           <option value="All">All items</option>
           <option value="Active">Active</option>
@@ -807,6 +829,7 @@ function renderProductsPage(container) {
         hasCatalogue ? "Try another search term or change the status filter." :
         "Add your first product or service to reuse it on invoices.";
       document.getElementById("emptyAddProductBtn").hidden = hasCatalogue;
+      enhanceResponsiveTables(tableBody.closest("table") || document);
       return;
     }
 
@@ -832,6 +855,7 @@ function renderProductsPage(container) {
         </td>
       </tr>`;
     }).join("");
+    enhanceResponsiveTables(tableBody.closest("table") || document);
   }
 
   document.getElementById("addProductBtn").addEventListener("click", () => openForm());
@@ -1087,7 +1111,7 @@ function addInvoiceItemRow() {
   row.innerHTML = `
     <td>
       <select class="item-product-select" aria-label="Choose saved product or service">
-        <option value="">Select saved item (optional)</option>
+        <option value="">Saved item (optional)</option>
         ${selectableProducts}
       </select>
       <input type="text" class="item-description" placeholder="Item / service" required>
@@ -1097,7 +1121,7 @@ function addInvoiceItemRow() {
     <td><input type="number" class="item-rate" min="0" step="0.01" value="0" required></td>
     <td><select class="item-gst"><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18" selected>18%</option><option value="28">28%</option></select></td>
     <td class="item-taxable">₹0.00</td>
-    <td><button type="button" data-remove-item aria-label="Remove item">×</button></td>`;
+    <td><button type="button" data-remove-item aria-label="Remove item">Remove</button></td>`;
   const editingInvoice = AppState.editingInvoiceId
     ? AppState.invoices.find(item => item.id === AppState.editingInvoiceId)
     : null;
@@ -1105,6 +1129,7 @@ function addInvoiceItemRow() {
   row.querySelector(".item-gst").value = collectGst ? String(AppState.taxSettings?.defaultGstRate ?? 18) : "0";
   row.querySelector(".item-gst").disabled = !collectGst;
   tbody.appendChild(row);
+  enhanceResponsiveTables(tbody.closest("table") || document);
   updateInvoiceTotals();
 }
 
@@ -1285,7 +1310,7 @@ container.innerHTML = `
         <input
             type="search"
             id="invoiceSearch"
-            placeholder="Search by invoice number or customer..."
+            placeholder="Invoice number or customer"
             aria-label="Search invoices"
         >
         <select id="invoiceStatusFilter" aria-label="Filter invoices by payment status">
@@ -1355,6 +1380,7 @@ const renderInvoiceRows = () => {
             </tr>`;
         }).join("");
     }
+    enhanceResponsiveTables(tbody.closest("table") || document);
 };
 
 document.getElementById("invoiceSearch").addEventListener("input", renderInvoiceRows);
@@ -1442,9 +1468,9 @@ function renderQuotationsPage(container) {
       <article class="quotation-summary-card"><span>Total Quotations</span><strong>${AppState.quotations.length}</strong><small>All quotations saved</small></article>
       <article class="quotation-summary-card"><span>Draft</span><strong>${statusCounts.Draft}</strong><small>Not yet shared</small></article>
       <article class="quotation-summary-card"><span>Sent</span><strong>${statusCounts.Sent}</strong><small>Awaiting customer response</small></article>
-      <article class="quotation-summary-card"><span>Accepted</span><strong>${statusCounts.Accepted}</strong><small>${CurrencyManager.format(acceptedValue)} accepted value</small></article>
+      <article class="quotation-summary-card"><span>Accepted</span><strong>${statusCounts.Accepted}</strong><small>${moneyMarkup(acceptedValue)} accepted value</small></article>
       <article class="quotation-summary-card"><span>Rejected / Expired</span><strong>${statusCounts.Rejected + statusCounts.Expired}</strong><small>${statusCounts.Rejected} rejected · ${statusCounts.Expired} expired</small></article>
-      <article class="quotation-summary-card quotation-summary-value"><span>Total Quotation Value</span><strong>${CurrencyManager.format(totalValue)}</strong><small>Combined value of all quotations</small></article>
+      <article class="quotation-summary-card quotation-summary-value"><span>Total Quotation Value</span><strong>${moneyMarkup(totalValue)}</strong><small>Combined value of all quotations</small></article>
     </div>
 
     <section class="quotation-panel" id="quotationFormPanel" hidden>
@@ -1473,7 +1499,7 @@ function renderQuotationsPage(container) {
 
     <section class="quotation-panel">
       <div class="quotation-panel-heading"><div><h3>Quotation Register</h3><p>Search, review, update and convert accepted quotations.</p></div><span class="quotation-count" id="quotationRecordCount">${AppState.quotations.length} record(s)</span></div>
-      <div class="quotation-toolbar"><input type="search" id="quotationSearch" placeholder="Search quotation number or customer..." aria-label="Search quotations"><select id="quotationFilter" aria-label="Filter quotations"><option value="All">All statuses</option><option>Draft</option><option>Sent</option><option>Accepted</option><option>Rejected</option><option>Expired</option></select></div>
+      <div class="quotation-toolbar"><input type="search" id="quotationSearch" placeholder="Quotation or customer" aria-label="Search quotations"><select id="quotationFilter" aria-label="Filter quotations"><option value="All">All statuses</option><option>Draft</option><option>Sent</option><option>Accepted</option><option>Rejected</option><option>Expired</option></select></div>
       <div class="table-container"><table class="quotations-table"><thead><tr><th>Quotation No.</th><th>Customer</th><th>Date</th><th>Valid Until</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead><tbody id="quotationsTableBody"></tbody></table></div>
       <p class="quotation-footnote">Quotations are saved locally in this browser. Converting an accepted quotation creates a separate invoice; the original quotation remains saved.</p>
     </section>`;
@@ -1484,7 +1510,7 @@ function renderQuotationsPage(container) {
 
   function addRow(line = {}) {
     const row = document.createElement("tr");
-    row.innerHTML = `<td><input class="quote-line-description" type="text" maxlength="160" placeholder="Item / service" required value="${escapeHTML(line.description || "")}"></td><td><input class="quote-line-hsn" type="text" maxlength="20" placeholder="HSN/SAC" value="${escapeHTML(line.hsn || "")}"></td><td><input class="quote-line-quantity" type="number" min="0.01" step="0.01" value="${Number(line.quantity ?? 1)}" required></td><td><input class="quote-line-rate" type="number" min="0" step="0.01" value="${Number(line.rate ?? 0)}" required></td><td><select class="quote-line-gst"><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option><option value="28">28%</option></select></td><td class="quote-line-taxable">${CurrencyManager.format(0)}</td><td><button type="button" class="quote-remove-item" aria-label="Remove item" title="Remove item">×</button></td>`;
+    row.innerHTML = `<td><input class="quote-line-description" type="text" maxlength="160" placeholder="Item / service" required value="${escapeHTML(line.description || "")}"></td><td><input class="quote-line-hsn" type="text" maxlength="20" placeholder="HSN/SAC" value="${escapeHTML(line.hsn || "")}"></td><td><input class="quote-line-quantity" type="number" min="0.01" step="0.01" value="${Number(line.quantity ?? 1)}" required></td><td><input class="quote-line-rate" type="number" min="0" step="0.01" value="${Number(line.rate ?? 0)}" required></td><td><select class="quote-line-gst"><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option><option value="28">28%</option></select></td><td class="quote-line-taxable">${CurrencyManager.format(0)}</td><td><button type="button" class="quote-remove-item" aria-label="Remove item" title="Remove item">Remove</button></td>`;
     const editingQuote = AppState.editingQuotationId
       ? AppState.quotations.find(item => item.id === AppState.editingQuotationId)
       : null;
@@ -1494,6 +1520,7 @@ function renderQuotationsPage(container) {
       : "0";
     row.querySelector(".quote-line-gst").disabled = !collectGst;
     itemsBody.appendChild(row);
+    enhanceResponsiveTables(itemsBody.closest("table") || document);
     updateTotals();
   }
 
@@ -1622,6 +1649,7 @@ function renderQuotationsPage(container) {
     const tbody = document.getElementById("quotationsTableBody");
     if (!rows.length) {
       tbody.innerHTML = `<tr><td colspan="7" class="empty-state">${AppState.quotations.length ? "No matching quotations." : "No quotations yet. Create your first quotation."}</td></tr>`;
+      enhanceResponsiveTables(tbody.closest("table") || document);
       return;
     }
     tbody.innerHTML = rows.map(quote => {
@@ -1630,6 +1658,7 @@ function renderQuotationsPage(container) {
       const canConvert = status === "Accepted";
       return `<tr><td><strong>${escapeHTML(quote.number)}</strong></td><td>${escapeHTML(quote.customerName || "—")}</td><td>${escapeHTML(quote.date || "—")}</td><td>${escapeHTML(quote.validUntil || "—")}</td><td><strong>${CurrencyManager.format(getDocumentMoney(quote).total)}</strong></td><td><span class="quotation-status quotation-status-${status.toLowerCase().replace(/\s+/g, "-")}">${status}</span></td><td class="quotation-actions"><button type="button" data-quote-action="print" data-id="${escapeHTML(quote.id)}">Print</button><button type="button" data-quote-action="edit" data-id="${escapeHTML(quote.id)}">Edit</button><button type="button" data-quote-action="convert" data-id="${escapeHTML(quote.id)}" ${converted || !canConvert ? "disabled" : ""} title="${converted ? "Already converted" : canConvert ? "Convert to invoice" : "Mark this quotation as Accepted before converting"}">${converted ? "Invoiced" : "Convert"}</button><button type="button" data-quote-action="delete" data-id="${escapeHTML(quote.id)}">Delete</button></td></tr>`;
     }).join("");
+    enhanceResponsiveTables(tbody.closest("table") || document);
   }
 
   document.getElementById("newQuotationBtn").addEventListener("click", () => {
@@ -1745,7 +1774,7 @@ function printQuotation(quotationId) {
   const money = getDocumentMoney(quote);
   const rows = (quote.lines || []).map(line => {
     const normalized = normalizeLineAmounts(line);
-    return `<tr><td>${escapeHTML(line.description)}</td><td>${escapeHTML(line.hsn || "—")}</td><td>${Number(normalized.quantity || 0)}</td><td>${CurrencyManager.format(normalized.rate)}</td><td>${Number(normalized.gstRate || 0)}%</td><td>${CurrencyManager.format(normalized.taxable)}</td><td>${CurrencyManager.format(normalized.total)}</td></tr>`;
+    return `<tr><td data-label="Description">${escapeHTML(line.description)}</td><td data-label="HSN/SAC">${escapeHTML(line.hsn || "—")}</td><td data-label="Qty">${Number(normalized.quantity || 0)}</td><td data-label="Rate">${CurrencyManager.format(normalized.rate)}</td><td data-label="GST">${Number(normalized.gstRate || 0)}%</td><td data-label="Taxable">${CurrencyManager.format(normalized.taxable)}</td><td data-label="Total">${CurrencyManager.format(normalized.total)}</td></tr>`;
   }).join("");
   const taxRows = money.intraState
     ? `<tr><td>CGST</td><td>${CurrencyManager.format(money.cgst)}</td></tr><tr><td>SGST</td><td>${CurrencyManager.format(money.sgst)}</td></tr>`
@@ -1755,12 +1784,12 @@ function printQuotation(quotationId) {
   const bankDetails = [business.bankAccountName, business.bankName, business.accountNumber ? `A/C: ${business.accountNumber}` : "", business.ifsc ? `IFSC: ${business.ifsc}` : "", business.upiId ? `UPI: ${business.upiId}` : ""].filter(Boolean).join(" · ");
   const win = window.open("", "_blank");
   if (!win) return alert("Your browser blocked the quotation print window. Allow pop-ups and try again.");
-  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHTML(quote.number)}</title><style>
-    *{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#202b36;max-width:980px;margin:28px auto;padding:24px;line-height:1.45}h1{margin:0;color:#167653;font-size:27px;letter-spacing:.5px}.muted{color:#667085}.header{display:flex;align-items:center;gap:16px;border-bottom:2px solid #167653;padding-bottom:18px}.business-logo{max-width:105px;max-height:75px;object-fit:contain}.business-info{flex:1}.business-info h2{margin:0 0 5px;font-size:20px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:22px 0}.meta-box{border:1px solid #dfe5e9;border-radius:8px;padding:14px}.meta-box h3{margin:0 0 8px;font-size:13px;color:#167653;text-transform:uppercase}.meta-box p{margin:3px 0;font-size:12px}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #dfe5e9;padding:9px;text-align:left;font-size:11px}th{background:#f3f6f5}.totals{width:340px;margin:18px 0 0 auto}.totals td{border:0;border-bottom:1px solid #e5e7eb}.grand{font-size:16px;font-weight:bold}.notes{margin-top:22px;padding:14px;background:#f8faf9;border-radius:8px;font-size:12px}.bank{margin-top:16px;font-size:11px}.signature{margin:55px 0 0 auto;width:220px;text-align:center;border-top:1px solid #667085;padding-top:8px;font-size:11px}.print{padding:10px 16px;margin-bottom:18px;border:0;border-radius:6px;background:#167653;color:#fff;cursor:pointer}@media print{.print{display:none}body{margin:0;padding:8px;max-width:none}.meta-box,.notes{break-inside:avoid}}
+  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${escapeHTML(quote.number)}</title><style>
+    *{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#202b36;max-width:980px;margin:28px auto;padding:24px;line-height:1.45}h1{margin:0;color:#167653;font-size:27px;letter-spacing:.5px}.muted{color:#667085}.header{display:flex;align-items:center;gap:16px;border-bottom:2px solid #167653;padding-bottom:18px}.business-logo{max-width:105px;max-height:75px;object-fit:contain}.business-info{flex:1;min-width:0}.business-info h2{margin:0 0 5px;font-size:20px}.business-info p{overflow-wrap:anywhere}.meta{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:22px 0}.meta-box{border:1px solid #dfe5e9;border-radius:8px;padding:14px;min-width:0}.meta-box h3{margin:0 0 8px;font-size:13px;color:#167653;text-transform:uppercase}.meta-box p{margin:3px 0;font-size:12px;overflow-wrap:anywhere}.table-scroll{overflow-x:auto;max-width:100%}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #dfe5e9;padding:9px;text-align:left;font-size:11px}th{background:#f3f6f5}.totals{width:340px;margin:18px 0 0 auto}.totals td{border:0;border-bottom:1px solid #e5e7eb}.grand{font-size:16px;font-weight:bold}.notes{margin-top:22px;padding:14px;background:#f8faf9;border-radius:8px;font-size:12px}.bank{margin-top:16px;font-size:11px}.signature{margin:55px 0 0 auto;width:220px;text-align:center;border-top:1px solid #667085;padding-top:8px;font-size:11px}.print{padding:10px 16px;margin-bottom:18px;border:0;border-radius:6px;background:#167653;color:#fff;cursor:pointer}@media screen and (max-width:700px){html,body{max-width:100%;overflow-x:hidden}body{margin:0;padding:12px}h1{font-size:22px}.header{display:block}.header h1{margin-top:12px}.meta{grid-template-columns:1fr;gap:12px}.table-scroll{overflow:visible}.table-scroll table{min-width:0;width:100%}.table-scroll thead{display:none}.table-scroll table,.table-scroll tbody,.table-scroll tr,.table-scroll td{display:block;width:100%}.table-scroll tr{margin:10px 0;border:1px solid #dfe5e9;border-radius:8px;overflow:hidden}.table-scroll td{display:flex;justify-content:space-between;gap:12px;border:0;border-bottom:1px solid #eef2f0;padding:8px 10px;text-align:right}.table-scroll td:last-child{border-bottom:0}.table-scroll td::before{content:attr(data-label);color:#167653;font-weight:700;text-align:left}.totals{width:100%}.signature{margin-left:auto}}@media print{.print{display:none}body{margin:0;padding:8px;max-width:none}.meta-box,.notes{break-inside:avoid}.table-scroll{overflow:visible}.table-scroll table{display:table;min-width:0;width:100%}.table-scroll thead{display:table-header-group}.table-scroll tbody{display:table-row-group}.table-scroll tr{display:table-row;margin:0;border:0}.table-scroll th,.table-scroll td{display:table-cell;width:auto;border:1px solid #dfe5e9;text-align:left}.table-scroll td::before{content:none}}
     </style></head><body><button class="print" onclick="window.print()">Print / Save as PDF</button>
-    <header class="header">${logo}<div class="business-info"><h2>${escapeHTML(business.name || APP_CONFIG.name)}</h2><p class="muted">${escapeHTML(business.address || "").replace(/\n/g,"<br>")}<br>${escapeHTML(business.phone || "")} ${escapeHTML(business.email || "")}<br>GSTIN: ${escapeHTML(business.gstin || "—")}</p></div><h1>QUOTATION</h1></header>
+    <header class="header">${logo}<div class="business-info"><h2>${escapeHTML(business.name || APP_CONFIG.name)}</h2><p class="muted">${escapeHTML(business.address || "").replace(/\n/g,"<br>")}${business.phone ? `<br>${escapeHTML(business.phone)}` : ""}${business.email ? `<br>${escapeHTML(business.email)}` : ""}<br>GSTIN: ${escapeHTML(business.gstin || "—")}</p></div><h1>QUOTATION</h1></header>
     <section class="meta"><div class="meta-box"><h3>Quotation Details</h3><p><strong>Quotation No:</strong> ${escapeHTML(quote.number)}</p><p><strong>Date:</strong> ${escapeHTML(quote.date)}</p><p><strong>Valid Until:</strong> ${escapeHTML(quote.validUntil || "Not specified")}</p><p><strong>Status:</strong> ${escapeHTML(quotationStatus(quote))}</p></div><div class="meta-box"><h3>Prepared For</h3><p><strong>${escapeHTML(quote.customerName)}</strong></p><p>${escapeHTML(quote.customerAddress || "").replace(/\n/g,"<br>")}</p><p>GSTIN: ${escapeHTML(quote.customerGSTIN || "—")}</p><p>Place of supply: ${escapeHTML(quote.buyerState || "—")}</p></div></section>
-    <table><thead><tr><th>Description</th><th>HSN/SAC</th><th>Qty</th><th>Rate</th><th>GST</th><th>Taxable</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="table-scroll"><table class="items"><thead><tr><th>Description</th><th>HSN/SAC</th><th>Qty</th><th>Rate</th><th>GST</th><th>Taxable</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table></div>
     <table class="totals"><tr><td>Taxable Amount</td><td>${CurrencyManager.format(money.taxable)}</td></tr>${taxRows}<tr class="grand"><td>Estimated Total</td><td>${CurrencyManager.format(money.total)}</td></tr></table>
     <div class="notes"><strong>Terms, Scope & Notes</strong><br>${escapeHTML(quote.notes || "No additional terms specified.").replace(/\n/g,"<br>")}</div>${bankDetails ? `<p class="bank"><strong>Payment Details:</strong> ${escapeHTML(bankDetails)}</p>` : ""}<div class="signature">Authorized Signature</div><p class="muted" style="font-size:10px;margin-top:24px">This is a quotation/estimate, not a tax invoice. Final tax treatment and applicable rates should be verified before invoicing.</p></body></html>`);
   win.document.close();
@@ -1810,8 +1839,8 @@ function renderExpensesPage(container) {
       <div><h2>Expenses</h2><p>Record and track your business spending.</p></div>
     </div>
     <div class="expenses-summary-grid">
-      <div class="expenses-summary-card"><span>Total Expenses</span><strong>${CurrencyManager.format(totalExpenses)}</strong></div>
-      <div class="expenses-summary-card"><span>This Month</span><strong>${CurrencyManager.format(monthlyExpenses)}</strong></div>
+      <div class="expenses-summary-card"><span>Total Expenses</span><strong>${moneyMarkup(totalExpenses)}</strong></div>
+      <div class="expenses-summary-card"><span>This Month</span><strong>${moneyMarkup(monthlyExpenses)}</strong></div>
       <div class="expenses-summary-card"><span>Recorded Expenses</span><strong>${AppState.expenses.length}</strong></div>
     </div>
     <section class="expense-panel">
@@ -1952,11 +1981,11 @@ function renderReportsPage(container) {
 
     content.innerHTML = `
       <div class="reports-summary-grid">
-        <article class="reports-summary-card"><span>Sales Invoiced</span><strong>${CurrencyManager.format(sales)}</strong><small>${invoices.length} invoice(s)</small></article>
-        <article class="reports-summary-card"><span>Payments Received</span><strong>${CurrencyManager.format(collections)}</strong><small>${payments.length} transaction(s)</small></article>
-        <article class="reports-summary-card"><span>Outstanding on Selected Invoices</span><strong>${CurrencyManager.format(outstanding)}</strong><small>Current unpaid balance</small></article>
-        <article class="reports-summary-card"><span>Expenses Recorded</span><strong>${CurrencyManager.format(spending)}</strong><small>${expenses.length} expense(s)</small></article>
-        <article class="reports-summary-card"><span>Net Cash Flow</span><strong>${CurrencyManager.format(netCash)}</strong><small>Received minus expenses</small></article>
+        <article class="reports-summary-card"><span>Sales Invoiced</span><strong>${moneyMarkup(sales)}</strong><small>${invoices.length} invoice(s)</small></article>
+        <article class="reports-summary-card"><span>Payments Received</span><strong>${moneyMarkup(collections)}</strong><small>${payments.length} transaction(s)</small></article>
+        <article class="reports-summary-card"><span>Outstanding on Selected Invoices</span><strong>${moneyMarkup(outstanding)}</strong><small>Current unpaid balance</small></article>
+        <article class="reports-summary-card"><span>Expenses Recorded</span><strong>${moneyMarkup(spending)}</strong><small>${expenses.length} expense(s)</small></article>
+        <article class="reports-summary-card"><span>Net Cash Flow</span><strong>${moneyMarkup(netCash)}</strong><small>Received minus expenses</small></article>
       </div>
       <div class="reports-period-label">Showing: ${escapeHTML(dateLabel)}</div>
       ${undatedLegacy ? `<p class="reports-filter-note">Some older invoices have a received amount but no payment date. Those amounts are included here and grouped by the invoice date.</p>` : ""}
@@ -2040,8 +2069,8 @@ function renderPaymentsPage(container) {
   container.innerHTML = `
     <div class="section-heading payments-heading"><div><h2>Payments</h2><p>Record customer payments and track outstanding invoice balances.</p></div></div>
     <div class="payments-summary-grid">
-      <div class="payments-summary-card"><span>Total Received</span><strong>${CurrencyManager.format(totalReceived)}</strong></div>
-      <div class="payments-summary-card"><span>Outstanding Balance</span><strong>${CurrencyManager.format(totalOutstanding)}</strong></div>
+      <div class="payments-summary-card"><span>Total Received</span><strong>${moneyMarkup(totalReceived)}</strong></div>
+      <div class="payments-summary-card"><span>Outstanding Balance</span><strong>${moneyMarkup(totalOutstanding)}</strong></div>
       <div class="payments-summary-card"><span>Recorded Transactions</span><strong>${allPayments.length}</strong></div>
     </div>
     <section class="payment-panel">
@@ -2050,7 +2079,7 @@ function renderPaymentsPage(container) {
       <form id="recordPaymentForm" class="payment-form">
         <div class="payment-form-grid">
           <label>Invoice<select id="paymentInvoice" required>
-            <option value="">Select an outstanding invoice</option>
+            <option value="">Choose an invoice</option>
             ${outstandingInvoices.map(invoice => `<option value="${escapeHTML(invoice.id)}">${escapeHTML(invoice.number)} — ${escapeHTML(invoice.customerName)} (Due: ${CurrencyManager.format(getInvoiceDue(invoice))})</option>`).join("")}
           </select></label>
           <label>Payment Amount (₹)<input id="paymentAmount" type="number" min="0.01" step="0.01" placeholder="Enter amount" required></label>
@@ -2237,14 +2266,14 @@ function printInvoice(invoiceId) {
   const rows = (invoice.lines || []).map(line => {
     const normalized = normalizeLineAmounts(line);
     return `<tr>
-    <td>${escapeHTML(line.description)}</td>
-    <td>${escapeHTML(line.hsn || "—")}</td>
-    <td class="number">${normalized.quantity}</td>
-    <td class="number">${CurrencyManager.format(normalized.rate)}</td>
-    <td class="number">${normalized.gstRate}%</td>
-    <td class="number">${CurrencyManager.format(normalized.taxable)}</td>
-    <td class="number">${CurrencyManager.format(normalized.tax)}</td>
-    <td class="number">${CurrencyManager.format(normalized.total)}</td>
+    <td data-label="Description">${escapeHTML(line.description)}</td>
+    <td data-label="HSN/SAC">${escapeHTML(line.hsn || "—")}</td>
+    <td class="number" data-label="Qty">${normalized.quantity}</td>
+    <td class="number" data-label="Rate">${CurrencyManager.format(normalized.rate)}</td>
+    <td class="number" data-label="GST">${normalized.gstRate}%</td>
+    <td class="number" data-label="Taxable">${CurrencyManager.format(normalized.taxable)}</td>
+    <td class="number" data-label="Tax">${CurrencyManager.format(normalized.tax)}</td>
+    <td class="number" data-label="Total">${CurrencyManager.format(normalized.total)}</td>
   </tr>`;
   }).join("");
 
@@ -2301,8 +2330,9 @@ function printInvoice(invoiceId) {
   .footer{display:flex;justify-content:space-between;gap:24px;margin-top:55px;font-size:14px}
   .signature{width:220px;text-align:center;border-top:1px solid #64736b;padding-top:8px}
   .muted{color:#66736d}
-  @media(max-width:700px){body{padding:8px}.invoice{padding:14px}.topline{display:block}.invoice-title{text-align:left;margin-top:18px}.meta-grid{grid-template-columns:1fr}.items{font-size:11px}.items th,.items td{padding:6px 4px;font-size:11px}.summary{width:100%}}
-  @media print{body{padding:0}.toolbar{display:none}.invoice{border:0;padding:0;max-width:none}@page{size:A4;margin:14mm}}
+  .items-scroll{max-width:100%}
+  @media screen and (max-width:700px){html,body{max-width:100%;overflow-x:hidden}body{padding:8px}.invoice{padding:14px;max-width:100%}.toolbar{max-width:100%}.topline{display:block}.invoice-title{text-align:left;margin-top:18px;min-width:0}.meta-grid{grid-template-columns:1fr}.items-scroll{overflow:visible}.items{min-width:0;width:100%}.items thead{display:none}.items,.items tbody,.items tr,.items td{display:block;width:100%}.items tr{margin:10px 0;border:1px solid #dce4df;border-radius:8px;overflow:hidden}.items td{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border:0;border-bottom:1px solid #eef2f0;padding:8px 10px;text-align:right;white-space:normal}.items td:last-child{border-bottom:0}.items td::before{content:attr(data-label);flex:0 0 auto;color:#244b3b;font-weight:700;text-align:left}.summary{width:100%}.payment-qr{flex-direction:column;align-items:flex-start}.payment-qr img{width:160px;height:160px;flex-basis:auto}.footer{flex-direction:column}.signature{width:100%}}
+  @media print{body{padding:0}.toolbar{display:none}.invoice{border:0;padding:0;max-width:none}.items-scroll{overflow:visible}.items{display:table;min-width:0;width:100%}.items thead{display:table-header-group}.items tbody{display:table-row-group}.items tr{display:table-row;margin:0;border:0;border-radius:0}.items th,.items td{display:table-cell;width:auto;border:1px solid #dce4df;text-align:left}.items td::before{content:none}.items .number{text-align:right}@page{size:A4;margin:14mm}}
 </style>
 </head>
 <body>
@@ -2340,10 +2370,10 @@ function printInvoice(invoiceId) {
     </div>
   </section>
 
-  <table class="items">
+  <div class="items-scroll"><table class="items">
     <thead><tr><th>Description</th><th>HSN/SAC</th><th>Qty</th><th>Rate</th><th>GST</th><th>Taxable</th><th>Tax</th><th>Total</th></tr></thead>
     <tbody>${rows}</tbody>
-  </table>
+  </table></div>
 
   <div class="summary-wrap">
     <table class="summary">
@@ -2453,7 +2483,7 @@ function renderTaxSettingsPage(container) {
             <div class="tax-setting-info">
               <span>Business GSTIN</span>
               <strong>${escapeHTML(business.gstin || "Not added")}</strong>
-              <small>GSTIN is managed in Business Settings. This page does not validate it.</small>
+              <small>GSTIN is managed in Business Settings, where it is checked for structure, state code and check digit.</small>
             </div>
             <div class="tax-setting-info">
               <span>Business state</span>
@@ -2811,7 +2841,7 @@ function renderHelpSupportPage(container) {
         "category": "Getting started",
         "icon": "🏢",
         "title": "Where do I enter my business information?",
-        "answer": "Open Business Settings from the sidebar. Enter your business or legal name and select your business state. You can also add your GSTIN, phone number, email address and business address. Select Save Business Details when you are finished."
+        "answer": "Open Business Settings from the sidebar. Enter your business or legal name and select your business state. You can also add your GSTIN, phone number, email address and business address. A GSTIN is checked for structure, state code and check digit, and the app warns if its state code does not match the selected business state. Select Save Business Details when you are finished."
     },
     {
         "category": "Getting started",
@@ -2826,10 +2856,16 @@ function renderHelpSupportPage(container) {
         "answer": "Open Invoice Studio is designed to work in your browser without a mandatory account or subscription. Your records are saved locally in the browser on the device you use."
     },
     {
+        "category": "Getting started",
+        "icon": "◐",
+        "title": "How do I switch between light and dark mode?",
+        "answer": "Use the Light, Dark or System control in the top bar. System follows your device setting. Your choice is saved in this browser and does not change invoices, quotations, receipts or printed reports, which stay on a light page."
+    },
+    {
         "category": "Invoices",
         "icon": "🧾",
         "title": "How do I create an invoice?",
-        "answer": "Choose Create Invoice in the sidebar. Enter the invoice number and dates, select a saved customer, choose your business state and the customer's state, add the items or services, review the GST calculation and total, then select Save Invoice."
+        "answer": "Choose Create Invoice in the sidebar. Enter the invoice number and dates, select a saved customer, choose your business state and the customer's state, add the items or services, review the totals, then select Save Invoice. If Tax Settings mark the business as not registered or on the composition scheme, a new invoice does not add GST."
     },
     {
         "category": "Invoices",
@@ -2853,7 +2889,7 @@ function renderHelpSupportPage(container) {
         "category": "Invoices",
         "icon": "📅",
         "title": "What are the invoice date and due date for?",
-        "answer": "Invoice Date records the date of the invoice. Due Date is an optional date field for your payment terms. Enter the dates carefully because invoice dates are used in the Reports date filter."
+        "answer": "Invoice Date records the date of the invoice. Due Date is optional and cannot be earlier than the invoice date. Invoice dates are also used in the Reports date filter."
     },
     {
         "category": "Invoices",
@@ -2889,13 +2925,19 @@ function renderHelpSupportPage(container) {
         "category": "GST & tax",
         "icon": "➗",
         "title": "How does the app split GST?",
-        "answer": "The current calculation compares the seller state and buyer state selected on the invoice. If the two selected states match, the calculated tax is displayed as CGST and SGST in equal halves. If they differ, the calculated tax is displayed as IGST."
+        "answer": "The calculation compares the seller state and buyer state selected on the invoice. If the two selected states match, tax is shown as CGST and SGST. If they differ, tax is shown as IGST. Amounts are rounded to paise so the tax split and grand total add up. If Tax Settings mark the business as not registered or on the composition scheme, new invoices and quotations do not add GST. Saved documents keep the tax amounts already recorded."
     },
     {
         "category": "GST & tax",
         "icon": "⚠️",
         "title": "Why is the GST type not showing yet?",
         "answer": "Select both Your Business State and Customer State in the invoice form. The app needs both selections to determine whether to display the tax as CGST plus SGST or as IGST."
+    },
+    {
+        "category": "GST & tax",
+        "icon": "🪪",
+        "title": "How does the app check a GSTIN?",
+        "answer": "When you save a customer or business GSTIN, the app checks that it has 15 characters, a known state code, a PAN-style pattern and a valid check digit. It also warns if the GSTIN state does not match the state selected on the document or in Business Settings. This is not a GST portal verification. Older saved GSTINs still load, and an unchanged older value is not blocked when you edit other details."
     },
     {
         "category": "GST & tax",
@@ -2907,7 +2949,7 @@ function renderHelpSupportPage(container) {
         "category": "Customers",
         "icon": "👤",
         "title": "How do I add a customer?",
-        "answer": "Open Customers and select Add Customer. Enter the customer's details in the form and save. The customer will then be available in the customer list when you create an invoice."
+        "answer": "Open Customers and select Add Customer. Enter the customer's details in the form and save. If you enter a GSTIN, the app checks its structure, state code and check digit. A GSTIN already used by another customer is not allowed. A matching name or phone shows a warning, and you can still save."
     },
     {
         "category": "Customers",
@@ -2997,7 +3039,7 @@ function renderHelpSupportPage(container) {
         "category": "Expenses & reports",
         "icon": "📅",
         "title": "How do the Reports date filters work?",
-        "answer": "Choose a From date and To date, then select Apply Filter. Sales are grouped by invoice date, collections by actual payment date and spending by expense date. Select All Dates to clear the date limits. The From date cannot be later than the To date."
+        "answer": "Choose a From date and To date, then select Apply Filter. Sales are grouped by invoice date, collections by actual payment date and spending by expense date. If an older invoice has a received amount but no payment date, that amount is included in collections and grouped by the invoice date. Select All Dates to clear the date limits. The From date cannot be later than the To date."
     },
     {
         "category": "Expenses & reports",
@@ -3015,7 +3057,7 @@ function renderHelpSupportPage(container) {
         "category": "Business settings",
         "icon": "🏷️",
         "title": "What business details appear on invoices?",
-        "answer": "Business Settings stores the business name, GSTIN, phone, email, state and address. The app uses the saved business details when preparing invoices. Previously saved invoices retain the seller details captured when they were created."
+        "answer": "Business Settings stores the business name, GSTIN, phone, email, state and address. A GSTIN saved here is checked for structure, state code and check digit. The app uses the saved business details when preparing invoices. Previously saved invoices retain the seller details captured when they were created."
     },
     {
         "category": "Business settings",
@@ -3045,7 +3087,7 @@ function renderHelpSupportPage(container) {
         "category": "Quotations",
         "icon": "📄",
         "title": "Can I create and manage quotations?",
-        "answer": "Open Quotations and choose Create Quotation. Add the customer, states, items and validity date, then save. Mark a quotation as Accepted before converting it into an invoice. The original quotation stays saved after conversion."
+        "answer": "Open Quotations and choose Create Quotation. Add the customer, states, items and validity date, then save. If Tax Settings mark the business as not registered or on the composition scheme, a new quotation does not add GST. Mark a quotation as Accepted before converting it into an invoice. After conversion, the quotation can no longer be edited, so it stays the same as the invoice. Use Open invoice on that quotation to review the invoice."
     },
     {
         "category": "Data & privacy",
@@ -3081,7 +3123,7 @@ function renderHelpSupportPage(container) {
         "category": "Troubleshooting",
         "icon": "🧮",
         "title": "Why does my invoice total look incorrect?",
-        "answer": "Review each item's description, quantity, rate and GST rate. Check both state selections and confirm that the correct customer is selected. Compare the taxable amount and tax split with your own calculation before saving or issuing the invoice."
+        "answer": "Review each item's description, quantity, rate and GST rate. Check both state selections and confirm that the correct customer is selected. If the business is marked not registered or composition, new documents do not add GST. Compare the taxable amount and tax split with your own calculation before saving or issuing the invoice."
     },
     {
         "category": "Troubleshooting",
@@ -3107,7 +3149,7 @@ function renderHelpSupportPage(container) {
         <p>Find quick answers and practical guidance for managing your invoices, customers and business records.</p>
         <label class="help-search-wrap" for="helpSearchInput">
           <span aria-hidden="true">⌕</span>
-          <input id="helpSearchInput" type="search" placeholder="Search help articles, e.g. GST, invoice, payment..." autocomplete="off">
+          <input id="helpSearchInput" type="search" placeholder="Search help articles" autocomplete="off">
         </label>
       </div>
       <div class="help-hero-art" aria-hidden="true"><span>?</span><i>✦</i><b>✓</b></div>
@@ -3415,9 +3457,100 @@ function renderHelpSupportPage(container) {
   });
 }
 
+/* THEME */
+
+const THEME_STORAGE_KEY = "openInvoiceStudio_theme";
+const THEME_PREFERENCES = ["light", "dark", "system"];
+
+function readThemePreference() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    return THEME_PREFERENCES.includes(saved) ? saved : "system";
+  } catch (error) {
+    return "system";
+  }
+}
+
+function writeThemePreference(preference) {
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, preference);
+  } catch (error) {
+    // Theme still applies for this visit if storage is blocked.
+  }
+}
+
+function systemPrefersDark() {
+  return Boolean(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+}
+
+function resolvedTheme(preference = readThemePreference()) {
+  if (preference === "dark") return "dark";
+  if (preference === "light") return "light";
+  return systemPrefersDark() ? "dark" : "light";
+}
+
+function applyTheme(preference = readThemePreference()) {
+  const theme = resolvedTheme(preference);
+  const root = document.documentElement;
+  root.setAttribute("data-theme", theme);
+  root.setAttribute("data-theme-preference", preference);
+  root.style.colorScheme = theme === "dark" ? "dark" : "";
+  document.querySelectorAll(".theme-choice").forEach(button => {
+    const selected = button.dataset.themeChoice === preference;
+    button.setAttribute("aria-checked", selected ? "true" : "false");
+    button.tabIndex = selected ? 0 : -1;
+  });
+}
+
+function initialiseTheme() {
+  applyTheme();
+  document.documentElement.classList.add("theme-ready");
+
+  const group = document.querySelector(".theme-control");
+  if (!group) return;
+
+  group.addEventListener("click", event => {
+    const button = event.target.closest("[data-theme-choice]");
+    if (!button) return;
+    const preference = button.dataset.themeChoice;
+    writeThemePreference(preference);
+    applyTheme(preference);
+  });
+
+  group.addEventListener("keydown", event => {
+    const keys = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    const buttons = Array.from(group.querySelectorAll("[data-theme-choice]"));
+    const current = buttons.findIndex(button => button.getAttribute("aria-checked") === "true");
+    let next = current < 0 ? 0 : current;
+    if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = buttons.length - 1;
+    else if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (next + 1) % buttons.length;
+    else next = (next - 1 + buttons.length) % buttons.length;
+    event.preventDefault();
+    buttons[next].focus();
+    writeThemePreference(buttons[next].dataset.themeChoice);
+    applyTheme(buttons[next].dataset.themeChoice);
+  });
+
+  const media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  const onSystemChange = () => {
+    if (readThemePreference() === "system") applyTheme("system");
+  };
+  if (media) {
+    if (media.addEventListener) media.addEventListener("change", onSystemChange);
+    else if (media.addListener) media.addListener(onSystemChange);
+  }
+
+  window.addEventListener("storage", event => {
+    if (event.key === THEME_STORAGE_KEY) applyTheme();
+  });
+}
+
 /* START APPLICATION */
 
 function initialiseApplication() {
+  initialiseTheme();
   loadApplicationData();
   syncReceiptSequence();
   initialiseSidebarNavigation();
