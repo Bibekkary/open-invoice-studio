@@ -13,17 +13,18 @@ The screenshots in this README use fictional sample data.
 ## Features
 
 - **Dashboard.** Shows total invoiced, amount received, outstanding balance, customer count, and recent invoices.
-- **Customers.** Add, edit, search, and delete customer records, including contact details, GSTIN or tax ID, and billing address.
+- **Customers.** Add, edit, search, and delete customer records, including contact details, GSTIN, and billing address. A GSTIN already used by another customer is blocked, and a matching name or phone number shows a warning.
 - **Products and services.** Keep a reusable catalogue with rate, GST rate, HSN/SAC, SKU, and active or inactive status. Active items can be selected on invoices.
 - **Invoices.** Create, edit, search, filter by payment status, review, print, and delete GST-style invoices. Payment status is unpaid, partially paid, or paid.
-- **GST calculations.** Line-item tax uses the seller and customer states selected on the document. Matching states show CGST and SGST. Different states show IGST.
-- **Quotations.** Create, edit, search, print, and delete quotations. An accepted quotation can be converted into an invoice. The original quotation stays saved.
+- **GST calculations.** Line-item tax uses the seller and customer states selected on the document. Matching states show CGST and SGST. Different states show IGST. Amounts are rounded to paise so the tax split and grand total add up. If Tax Settings mark the business as not registered or on the composition scheme, new invoices and quotations do not add GST.
+- **Quotations.** Create, edit, search, print, and delete quotations. An accepted quotation can be converted into an invoice. The original quotation stays saved and can no longer be edited.
 - **Payments and receipts.** Record payments against invoices and print payment receipts.
 - **Expenses.** Record business expenses and delete them when needed.
-- **Reports.** Review sales, collections, outstanding balances, and expenses for a date range. Export the filtered rows as CSV, or print the report.
+- **Reports.** Review sales, collections, outstanding balances, and expenses for a date range. Older invoices with a received amount but no payment date are grouped by the invoice date. Export the filtered rows as CSV, or print the report.
 - **Business settings.** Save business contact details, upload a logo, and add bank and UPI payment information. A saved UPI QR image can appear on printed invoices.
-- **Tax settings.** Record GST registration details, set a default GST rate, and choose whether HSN/SAC codes are required on invoice and quotation lines.
+- **Tax settings.** Record GST registration details, which decide whether new documents add GST, set a default GST rate, and choose whether HSN/SAC codes are required on invoice and quotation lines.
 - **Help and backup.** Read in-app help articles, export a JSON backup, and restore records from a backup file.
+- **Phone and tablet layout.** On smaller screens, a menu button opens navigation and tables are shown as stacked cards.
 - **Light, dark, and system theme.** Choose a colour theme from the top bar. The choice is saved in this browser. Printed invoices, quotations, receipts, and reports stay on a light page.
 
 ## Screenshots
@@ -121,7 +122,7 @@ Back up important business records independently as well. Print or save importan
 
 The GST features provide document calculations based on the rates and states selected by the user. They are intended as practical record-keeping assistance, not as tax, legal, or accounting advice.
 
-The application's state-based CGST/SGST and IGST split is a simplified calculation. It does not independently determine place of supply, registration eligibility, exemptions, reverse charge, exports, special schemes, or other statutory exceptions. Tax settings do not verify a GSTIN or confirm compliance.
+The application's state-based CGST/SGST and IGST split is a simplified calculation. It does not independently determine place of supply, registration eligibility, exemptions, reverse charge, exports, special schemes, or other statutory exceptions. GSTIN checks look at structure, state code, and check digit, and can flag a mismatch with the selected state. They do not confirm registration with the GST portal or confirm compliance.
 
 Users are responsible for checking customer and business details, HSN/SAC codes, applicable tax rates, and statutory obligations before issuing documents. Consult a qualified tax professional when needed.
 
@@ -131,9 +132,8 @@ Users are responsible for checking customer and business details, HSN/SAC codes,
 - The application does not send invoices or quotations by email automatically.
 - A saved UPI QR is displayed as an image. The application does not verify payments, connect to a bank, or automatically confirm a UPI transaction.
 - Tax calculations depend on the information entered by the user and should be reviewed before issuing documents.
-- GST registration status in Tax Settings is a record you maintain. On this version, marking the business as not registered or on the composition scheme does not stop GST from being calculated on new invoices and quotations.
+- Changing GST registration status in Tax Settings applies to new documents. Saved documents keep the tax amounts already recorded.
 - Amounts are shown in Indian rupees.
-- On a narrow phone screen, the sidebar stays expanded above the page, and wide tables scroll sideways inside their own area.
 
 ## Contributing
 
