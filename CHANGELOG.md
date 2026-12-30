@@ -5,6 +5,12 @@ All notable changes to Open Invoice Studio are documented here.
 
 This project follows a simple version-based changelog format.
 
+## [Unreleased]
+
+### Added
+- Light, Dark, and System colour themes, with a top-bar control, saved browser preference, and live System updates.
+- Dark theme coverage for the workspace screens, forms, tables, and dialogs. Printed invoices, quotations, receipts, and reports stay light.
+
 ## [1.1.0] - 2026-12-11
 
 ### Added
