@@ -2,7 +2,7 @@
 
 A free, browser-based invoicing app for customers, GST-style invoices and quotations, payments, expenses, and simple business reports.
 
-**Live app:** [https://bibekkary.github.io/open-invoice-studio/](https://bibekkary.github.io/open-invoice-studio/)
+**Live app:** [https://ishaanryu.github.io/open-invoice-studio/](https://ishaanryu.github.io/open-invoice-studio/)
 
 Open Invoice Studio runs in a modern web browser. It does not require an account or a subscription. Records stay in the browser on the device you use, and you can export a JSON backup when you want a separate copy.
 
@@ -37,14 +37,14 @@ The screenshots in this README use fictional sample data.
 
 Open the published application in a modern browser:
 
-[https://bibekkary.github.io/open-invoice-studio/](https://bibekkary.github.io/open-invoice-studio/)
+[https://ishaanryu.github.io/open-invoice-studio/](https://ishaanryu.github.io/open-invoice-studio/)
 
 ### Run locally
 
 1. Clone this repository:
 
 ```bash
-git clone https://github.com/Bibekkary/open-invoice-studio.git
+git clone https://github.com/ishaanryu/open-invoice-studio.git
 cd open-invoice-studio
 ```
 
