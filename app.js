@@ -2856,6 +2856,12 @@ function renderHelpSupportPage(container) {
         "answer": "Open Invoice Studio is designed to work in your browser without a mandatory account or subscription. Your records are saved locally in the browser on the device you use."
     },
     {
+        "category": "Getting started",
+        "icon": "◐",
+        "title": "How do I switch between light and dark mode?",
+        "answer": "Use the Light, Dark or System control in the top bar. System follows your device setting. Your choice is saved in this browser and does not change invoices, quotations, receipts or printed reports, which stay on a light page."
+    },
+    {
         "category": "Invoices",
         "icon": "🧾",
         "title": "How do I create an invoice?",
@@ -3451,9 +3457,100 @@ function renderHelpSupportPage(container) {
   });
 }
 
+/* THEME */
+
+const THEME_STORAGE_KEY = "openInvoiceStudio_theme";
+const THEME_PREFERENCES = ["light", "dark", "system"];
+
+function readThemePreference() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    return THEME_PREFERENCES.includes(saved) ? saved : "system";
+  } catch (error) {
+    return "system";
+  }
+}
+
+function writeThemePreference(preference) {
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, preference);
+  } catch (error) {
+    // Theme still applies for this visit if storage is blocked.
+  }
+}
+
+function systemPrefersDark() {
+  return Boolean(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+}
+
+function resolvedTheme(preference = readThemePreference()) {
+  if (preference === "dark") return "dark";
+  if (preference === "light") return "light";
+  return systemPrefersDark() ? "dark" : "light";
+}
+
+function applyTheme(preference = readThemePreference()) {
+  const theme = resolvedTheme(preference);
+  const root = document.documentElement;
+  root.setAttribute("data-theme", theme);
+  root.setAttribute("data-theme-preference", preference);
+  root.style.colorScheme = theme === "dark" ? "dark" : "";
+  document.querySelectorAll(".theme-choice").forEach(button => {
+    const selected = button.dataset.themeChoice === preference;
+    button.setAttribute("aria-checked", selected ? "true" : "false");
+    button.tabIndex = selected ? 0 : -1;
+  });
+}
+
+function initialiseTheme() {
+  applyTheme();
+  document.documentElement.classList.add("theme-ready");
+
+  const group = document.querySelector(".theme-control");
+  if (!group) return;
+
+  group.addEventListener("click", event => {
+    const button = event.target.closest("[data-theme-choice]");
+    if (!button) return;
+    const preference = button.dataset.themeChoice;
+    writeThemePreference(preference);
+    applyTheme(preference);
+  });
+
+  group.addEventListener("keydown", event => {
+    const keys = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    const buttons = Array.from(group.querySelectorAll("[data-theme-choice]"));
+    const current = buttons.findIndex(button => button.getAttribute("aria-checked") === "true");
+    let next = current < 0 ? 0 : current;
+    if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = buttons.length - 1;
+    else if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (next + 1) % buttons.length;
+    else next = (next - 1 + buttons.length) % buttons.length;
+    event.preventDefault();
+    buttons[next].focus();
+    writeThemePreference(buttons[next].dataset.themeChoice);
+    applyTheme(buttons[next].dataset.themeChoice);
+  });
+
+  const media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  const onSystemChange = () => {
+    if (readThemePreference() === "system") applyTheme("system");
+  };
+  if (media) {
+    if (media.addEventListener) media.addEventListener("change", onSystemChange);
+    else if (media.addListener) media.addListener(onSystemChange);
+  }
+
+  window.addEventListener("storage", event => {
+    if (event.key === THEME_STORAGE_KEY) applyTheme();
+  });
+}
+
 /* START APPLICATION */
 
 function initialiseApplication() {
+  initialiseTheme();
   loadApplicationData();
   syncReceiptSequence();
   initialiseSidebarNavigation();

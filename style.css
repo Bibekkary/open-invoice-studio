@@ -10,9 +10,21 @@
   --primary-light: #e8f5ef;
   --background: #f6f8fa;
   --surface: #ffffff;
+  --surface-muted: #f8faf9;
+  --input-bg: #ffffff;
   --text: #202b36;
   --muted: #748091;
   --border: #e6eaf0;
+  --hover: #f2f6f4;
+  --danger: #a8322c;
+  --danger-bg: #fff5f4;
+  --warning: #856404;
+  --warning-bg: #fff8df;
+  --success: #176b4e;
+  --success-bg: #e8f5ef;
+  --info: #2456a6;
+  --info-bg: #edf4ff;
+  --focus: #80c9a9;
   --sidebar-width: 250px;
   --radius: 12px;
   --shadow: 0 2px 12px rgba(25, 40, 55, 0.04);
@@ -195,6 +207,45 @@ button {
   display: flex;
   align-items: center;
   gap: 17px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.theme-control {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  gap: 2px;
+}
+
+.theme-choice {
+  min-height: 32px;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #4d5b6a;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.theme-choice:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.theme-choice[aria-checked="true"] {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.theme-choice:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .privacy-status {
@@ -503,6 +554,9 @@ a:focus-visible {
   .topbar {
     min-height: 75px;
     margin-bottom: 23px;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 0;
   }
 
   .topbar h1 {
@@ -511,6 +565,15 @@ a:focus-visible {
 
   .privacy-status {
     display: none;
+  }
+
+  .theme-control {
+    order: 3;
+  }
+
+  .theme-choice {
+    min-height: 40px;
+    padding: 8px 12px;
   }
 
   .welcome-section {
@@ -1520,9 +1583,21 @@ button.primary-button:hover {
   --primary-light: #e8f5ef;
   --background: #f6f8fa;
   --surface: #ffffff;
+  --surface-muted: #f8faf9;
+  --input-bg: #ffffff;
   --text: #202b36;
   --muted: #748091;
   --border: #e6eaf0;
+  --hover: #f2f6f4;
+  --danger: #a8322c;
+  --danger-bg: #fff5f4;
+  --warning: #856404;
+  --warning-bg: #fff8df;
+  --success: #176b4e;
+  --success-bg: #e8f5ef;
+  --info: #2456a6;
+  --info-bg: #edf4ff;
+  --focus: #80c9a9;
   --radius: 12px;
   --shadow: 0 2px 12px rgba(25, 40, 55, 0.04);
 }
@@ -5373,7 +5448,558 @@ img, svg, video {
   }
 }
 
+/* =========================================================
+   DARK THEME
+   Screen-only so printed reports stay on white paper.
+   Invoice, quotation and receipt print windows already use
+   their own light document styles.
+   ========================================================= */
+
+@media screen {
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    background: var(--background);
+    --primary: #4dcc96;
+    --primary-dark: #3bb584;
+    --primary-light: #1b3d30;
+    --background: #101614;
+    --surface: #1a221f;
+    --surface-muted: #222c28;
+    --input-bg: #151c19;
+    --text: #eef3f0;
+    --muted: #b7c3cc;
+    --border: #33423b;
+    --hover: #24302b;
+    --danger: #ffb4ae;
+    --danger-bg: #3a2220;
+    --warning: #f0d48a;
+    --warning-bg: #3a3118;
+    --success: #8ee0b8;
+    --success-bg: #16382c;
+    --info: #9ec0f0;
+    --info-bg: #1a2a40;
+    --focus: #7ddeb4;
+    --shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
+  }
+
+  html.theme-ready[data-theme="dark"] body,
+  html.theme-ready[data-theme="light"] body,
+  html.theme-ready .sidebar,
+  html.theme-ready .stat-card,
+  html.theme-ready .action-card,
+  html.theme-ready .table-container,
+  html.theme-ready .theme-control,
+  html.theme-ready .profile-button,
+  html.theme-ready input,
+  html.theme-ready select,
+  html.theme-ready textarea {
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  }
+
+  html[data-theme="dark"] body {
+    background: var(--background);
+    color: var(--text);
+  }
+
+  html[data-theme="dark"] .workspace-label {
+    color: #9aaba3;
+  }
+
+  html[data-theme="dark"] .nav-link {
+    color: #c5d0d6;
+  }
+
+  html[data-theme="dark"] .nav-link:hover,
+  html[data-theme="dark"] .nav-link.active {
+    background: var(--hover);
+    color: var(--primary);
+  }
+
+  html[data-theme="dark"] .sidebar-footer {
+    background: #17241e;
+    border-color: #2b4036;
+  }
+
+  html[data-theme="dark"] .profile-button,
+  html[data-theme="dark"] .action-card,
+  html[data-theme="dark"] .table-container,
+  html[data-theme="dark"] #customerSearch,
+  html[data-theme="dark"] #customerFormSection,
+  html[data-theme="dark"] .quick-actions-grid .action-card,
+  html[data-theme="dark"] .quick-actions-grid .action-card:hover {
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  html[data-theme="dark"] .stat-description,
+  html[data-theme="dark"] .empty-state,
+  html[data-theme="dark"] .main-footer,
+  html[data-theme="dark"] th,
+  html[data-theme="dark"] .help-hero-copy > p,
+  html[data-theme="dark"] .help-article-answer p,
+  html[data-theme="dark"] .help-category-chip,
+  html[data-theme="dark"] .help-article-chevron {
+    color: var(--muted);
+  }
+
+  html[data-theme="dark"] thead,
+  html[data-theme="dark"] .payments-table th,
+  html[data-theme="dark"] .expenses-table th,
+  html[data-theme="dark"] #invoiceForm .table-container th,
+  html[data-theme="dark"] #pageView .table-container thead,
+  html[data-theme="dark"] table:has(#recentInvoices) thead {
+    background: var(--surface-muted);
+  }
+
+  html[data-theme="dark"] td,
+  html[data-theme="dark"] .payments-table td,
+  html[data-theme="dark"] .expenses-table td {
+    border-bottom-color: var(--border);
+  }
+
+  html[data-theme="dark"] input,
+  html[data-theme="dark"] select,
+  html[data-theme="dark"] textarea,
+  html[data-theme="dark"] #invoiceForm input,
+  html[data-theme="dark"] #invoiceForm select,
+  html[data-theme="dark"] #invoiceForm textarea,
+  html[data-theme="dark"] #invoiceForm input:not([type="checkbox"]),
+  html[data-theme="dark"] .payment-form-grid input,
+  html[data-theme="dark"] .payment-form-grid select,
+  html[data-theme="dark"] .expense-form-grid input,
+  html[data-theme="dark"] .expense-form-grid select,
+  html[data-theme="dark"] .expense-form-grid textarea,
+  html[data-theme="dark"] .settings-field input,
+  html[data-theme="dark"] .settings-field select,
+  html[data-theme="dark"] .settings-field textarea,
+  html[data-theme="dark"] .products-form-grid input,
+  html[data-theme="dark"] .products-form-grid select,
+  html[data-theme="dark"] .products-form-grid textarea,
+  html[data-theme="dark"] .products-toolbar input,
+  html[data-theme="dark"] .products-toolbar select,
+  html[data-theme="dark"] .quotation-form-grid input,
+  html[data-theme="dark"] .quotation-form-grid select,
+  html[data-theme="dark"] .quotation-notes-label textarea,
+  html[data-theme="dark"] .quotation-items-table input,
+  html[data-theme="dark"] .quotation-items-table select,
+  html[data-theme="dark"] .quotation-toolbar input,
+  html[data-theme="dark"] .quotation-toolbar select,
+  html[data-theme="dark"] .reports-filter-fields input[type="date"],
+  html[data-theme="dark"] .tax-setting-field select,
+  html[data-theme="dark"] #pageView #invoiceSearch,
+  html[data-theme="dark"] #pageView #invoiceStatusFilter,
+  html[data-theme="dark"] #invoiceItemsBody .item-product-select {
+    background: var(--input-bg);
+    color: var(--text);
+    border-color: var(--border);
+  }
+
+  html[data-theme="dark"] ::placeholder {
+    color: #9aabb6;
+    opacity: 1;
+  }
+
+  html[data-theme="dark"] .primary-button,
+  html[data-theme="dark"] .primary-button:hover,
+  html[data-theme="dark"] #createInvoiceBtn,
+  html[data-theme="dark"] #addCustomerBtn,
+  html[data-theme="dark"] #addCustomerBtn:hover {
+    background-color: #1f8a62 !important;
+    color: #ffffff !important;
+  }
+
+  html[data-theme="dark"] .primary-button:hover,
+  html[data-theme="dark"] #addCustomerBtn:hover {
+    background-color: #187351 !important;
+  }
+
+  html[data-theme="dark"] button:focus-visible,
+  html[data-theme="dark"] a:focus-visible,
+  html[data-theme="dark"] input:focus-visible,
+  html[data-theme="dark"] select:focus-visible,
+  html[data-theme="dark"] textarea:focus-visible {
+    outline-color: var(--focus);
+  }
+
+  html[data-theme="dark"] .payments-summary-card,
+  html[data-theme="dark"] .expenses-summary-card,
+  html[data-theme="dark"] .payment-panel,
+  html[data-theme="dark"] .expense-panel,
+  html[data-theme="dark"] .settings-card,
+  html[data-theme="dark"] .reports-summary-card,
+  html[data-theme="dark"] .reports-panel,
+  html[data-theme="dark"] .reports-filter-panel,
+  html[data-theme="dark"] .products-summary-card,
+  html[data-theme="dark"] .products-panel,
+  html[data-theme="dark"] .quotation-summary-card,
+  html[data-theme="dark"] .quotation-panel,
+  html[data-theme="dark"] .help-quick-card,
+  html[data-theme="dark"] .help-article,
+  html[data-theme="dark"] .help-feedback-panel,
+  html[data-theme="dark"] .help-search-wrap,
+  html[data-theme="dark"] .help-article-count,
+  html[data-theme="dark"] .help-category-chip,
+  html[data-theme="dark"] #invoiceForm .invoice-summary,
+  html[data-theme="dark"] #invoiceForm > .invoice-form-grid,
+  html[data-theme="dark"] #invoiceForm > .content-section,
+  html[data-theme="dark"] #invoiceForm .invoice-form-grid,
+  html[data-theme="dark"] #invoiceForm .invoice-totals,
+  html[data-theme="dark"] .quotation-total-box,
+  html[data-theme="dark"] .quotation-summary-help,
+  html[data-theme="dark"] .tax-setting-info,
+  html[data-theme="dark"] .tax-rate-reference,
+  html[data-theme="dark"] .tax-calculation-grid article,
+  html[data-theme="dark"] .tax-settings-guidance,
+  html[data-theme="dark"] .data-backup-summary > div,
+  html[data-theme="dark"] .settings-preview-panel,
+  html[data-theme="dark"] .settings-save-bar,
+  html[data-theme="dark"] .payment-empty-state,
+  html[data-theme="dark"] .help-no-results {
+    background: var(--surface);
+    color: var(--text);
+    border-color: var(--border);
+  }
+
+  html[data-theme="dark"] .payments-table tbody tr:hover,
+  html[data-theme="dark"] .expenses-table tbody tr:hover,
+  html[data-theme="dark"] .reports-panel tbody tr:hover,
+  html[data-theme="dark"] #recentInvoices tr:hover,
+  html[data-theme="dark"] #invoiceForm .table-container tbody tr:hover,
+  html[data-theme="dark"] #pageView .table-container tbody tr:hover,
+  html[data-theme="dark"] .quotations-table tbody tr:hover {
+    background: var(--hover);
+  }
+
+  html[data-theme="dark"] #invoiceForm #cancelInvoice,
+  html[data-theme="dark"] #invoiceForm #cancelInvoice:hover,
+  html[data-theme="dark"] #invoiceForm #cancelInvoiceBtn,
+  html[data-theme="dark"] #invoiceForm #cancelInvoiceBtn:hover,
+  html[data-theme="dark"] .reports-actions button,
+  html[data-theme="dark"] .reports-filter-fields button,
+  html[data-theme="dark"] .products-close-button,
+  html[data-theme="dark"] .products-form-actions button:last-child,
+  html[data-theme="dark"] .products-row-actions button,
+  html[data-theme="dark"] #customerFormSection button:not([type="submit"]):not(.primary-button),
+  html[data-theme="dark"] #customerTableBody button[data-action="edit"],
+  html[data-theme="dark"] #customerForm button[type="button"],
+  html[data-theme="dark"] .quotation-close-button,
+  html[data-theme="dark"] .quotation-form-actions .secondary-button,
+  html[data-theme="dark"] .quotation-subheading .secondary-button,
+  html[data-theme="dark"] .quotation-actions button,
+  html[data-theme="dark"] .data-backup-actions .secondary-button,
+  html[data-theme="dark"] .tax-card-inline-actions button,
+  html[data-theme="dark"] .settings-remove-button,
+  html[data-theme="dark"] .settings-file-input::file-selector-button,
+  html[data-theme="dark"] #pageView #invoiceListBody button,
+  html[data-theme="dark"] #pageView .invoice-actions button {
+    background: var(--surface-muted);
+    color: var(--text);
+    border-color: var(--border);
+  }
+
+  html[data-theme="dark"] #invoiceForm #addInvoiceItemBtn,
+  html[data-theme="dark"] .quick-actions-grid .action-card:hover .action-icon,
+  html[data-theme="dark"] .help-article-icon,
+  html[data-theme="dark"] .tax-rate-chips span,
+  html[data-theme="dark"] .tax-example {
+    background: var(--primary-light);
+    color: var(--primary);
+  }
+
+  html[data-theme="dark"] .payment-due-hint,
+  html[data-theme="dark"] .payment-status-pill.paid,
+  html[data-theme="dark"] .invoice-status-badge.status-paid,
+  html[data-theme="dark"] .quotation-status-accepted,
+  html[data-theme="dark"] .products-status.is-active,
+  html[data-theme="dark"] .tax-local-status,
+  html[data-theme="dark"] .data-backup-status.is-success,
+  html[data-theme="dark"] .settings-local-note {
+    background: var(--success-bg);
+    color: var(--success);
+    border-color: #2b5a46;
+  }
+
+  html[data-theme="dark"] .payment-status-pill.unpaid,
+  html[data-theme="dark"] .invoice-status-badge.status-unpaid,
+  html[data-theme="dark"] .quotation-status-expired {
+    background: #3a2a18;
+    color: #f0c48a;
+  }
+
+  html[data-theme="dark"] .payment-status-pill.partial,
+  html[data-theme="dark"] .invoice-status-badge.status-partial {
+    background: var(--warning-bg);
+    color: var(--warning);
+  }
+
+  html[data-theme="dark"] .quotation-status-draft,
+  html[data-theme="dark"] .products-status.is-inactive,
+  html[data-theme="dark"] .data-backup-status:not(:empty) {
+    background: var(--surface-muted);
+    color: var(--muted);
+  }
+
+  html[data-theme="dark"] .quotation-status-sent {
+    background: var(--info-bg);
+    color: var(--info);
+  }
+
+  html[data-theme="dark"] .quotation-status-rejected,
+  html[data-theme="dark"] .expense-delete-button,
+  html[data-theme="dark"] .expense-delete-button:hover,
+  html[data-theme="dark"] #invoiceForm .remove-item,
+  html[data-theme="dark"] #invoiceForm .remove-item:hover,
+  html[data-theme="dark"] #invoiceForm [data-remove-item],
+  html[data-theme="dark"] .quotation-items-table .quote-remove-item,
+  html[data-theme="dark"] .quotation-items-table .quote-remove-item:hover,
+  html[data-theme="dark"] .quote-remove-item,
+  html[data-theme="dark"] .products-row-actions button.products-delete-button,
+  html[data-theme="dark"] #customerTableBody button[data-action="delete"],
+  html[data-theme="dark"] #pageView .invoice-actions button[data-delete-invoice],
+  html[data-theme="dark"] .data-backup-status.is-error {
+    background: var(--danger-bg);
+    color: var(--danger);
+    border-color: #6a3a36;
+  }
+
+  html[data-theme="dark"] .tax-settings-notice,
+  html[data-theme="dark"] .tax-inline-warning,
+  html[data-theme="dark"] .help-notice,
+  html[data-theme="dark"] .data-backup-warning {
+    background: var(--warning-bg);
+    color: var(--warning);
+    border-color: #6a5a2c;
+  }
+
+  html[data-theme="dark"] .tax-inline-warning.tax-warning-neutral {
+    background: var(--surface-muted);
+    color: var(--text);
+    border-color: var(--border);
+  }
+
+  html[data-theme="dark"] .help-notice strong,
+  html[data-theme="dark"] .help-notice p,
+  html[data-theme="dark"] .tax-settings-notice strong,
+  html[data-theme="dark"] .tax-settings-notice p {
+    color: var(--warning);
+  }
+
+  html[data-theme="dark"] .help-notice-icon {
+    background: #4a3c18;
+    color: #f0d48a;
+  }
+
+  html[data-theme="dark"] .help-hero {
+    background: linear-gradient(115deg, #17241e 0%, #1a221f 58%, #1b3d30 100%);
+    border-color: #2b4036;
+  }
+
+  html[data-theme="dark"] .help-hero-art {
+    background: rgba(26, 34, 31, 0.88);
+    border-color: #2b4036;
+  }
+
+  html[data-theme="dark"] .help-hero-art i,
+  html[data-theme="dark"] .help-hero-art b {
+    background: var(--surface);
+    border-color: var(--border);
+  }
+
+  html[data-theme="dark"] .help-category-chip.active {
+    background: #1f8a62;
+    color: #ffffff;
+    border-color: #1f8a62;
+  }
+
+  html[data-theme="dark"] .stats-grid .stat-card:nth-child(1) { --stat-tint: #1b3d30; --stat-accent: #4dcc96; }
+  html[data-theme="dark"] .stats-grid .stat-card:nth-child(2) { --stat-tint: #1a2a40; --stat-accent: #8eb6ea; }
+  html[data-theme="dark"] .stats-grid .stat-card:nth-child(3) { --stat-tint: #3a2e16; --stat-accent: #e0b15a; }
+  html[data-theme="dark"] .stats-grid .stat-card:nth-child(4) { --stat-tint: #2c2440; --stat-accent: #c3a6ea; }
+
+  html[data-theme="dark"] .business-qr-preview,
+  html[data-theme="dark"] .business-logo-preview {
+    background: #ffffff;
+  }
+
+  html[data-theme="dark"] .tax-setting-field select:disabled,
+  html[data-theme="dark"] button:disabled,
+  html[data-theme="dark"] .quotation-actions button:disabled {
+    background: #1c2421;
+    color: #8b9aa3;
+    border-color: var(--border);
+    opacity: 1;
+  }
+
+  html[data-theme="dark"] .reports-period-label,
+  html[data-theme="dark"] .products-count {
+    background: var(--surface-muted);
+    color: var(--muted);
+  }
+
+  html[data-theme="dark"] .theme-choice {
+    color: #c5d0d6;
+  }
+
+  html[data-theme="dark"] .theme-choice[aria-checked="true"] {
+    background: #167653;
+    color: #ffffff;
+  }
+
+  html[data-theme="dark"] .primary-button,
+  html[data-theme="dark"] .primary-button:hover,
+  html[data-theme="dark"] #createInvoiceBtn,
+  html[data-theme="dark"] #addCustomerBtn,
+  html[data-theme="dark"] .help-feedback-button,
+  html[data-theme="dark"] .help-category-chip.active,
+  html[data-theme="dark"] .reports-actions #printReportsBtn,
+  html[data-theme="dark"] .payment-receipt-button {
+    background: #167653 !important;
+    background-color: #167653 !important;
+    border-color: #167653 !important;
+    color: #ffffff !important;
+  }
+
+  html[data-theme="dark"] .primary-button:hover,
+  html[data-theme="dark"] #addCustomerBtn:hover,
+  html[data-theme="dark"] .help-feedback-button:hover,
+  html[data-theme="dark"] .reports-actions #printReportsBtn:hover {
+    background: #105b40 !important;
+    background-color: #105b40 !important;
+    border-color: #105b40 !important;
+  }
+
+  html[data-theme="dark"] body .table-container,
+  html[data-theme="dark"] body #pageView .table-container,
+  html[data-theme="dark"] body #invoiceForm .table-container,
+  html[data-theme="dark"] body .reports-panel .table-container,
+  html[data-theme="dark"] body #invoiceForm > .invoice-form-grid,
+  html[data-theme="dark"] body #invoiceForm > .content-section,
+  html[data-theme="dark"] body #invoiceForm .invoice-totals {
+    background: var(--surface) !important;
+    color: var(--text);
+    border-color: var(--border);
+  }
+
+  html[data-theme="dark"] body thead,
+  html[data-theme="dark"] body #pageView .table-container thead,
+  html[data-theme="dark"] body #invoiceForm .table-container th,
+  html[data-theme="dark"] body table:has(#recentInvoices) thead {
+    background: var(--surface-muted) !important;
+  }
+
+  html[data-theme="dark"] body th,
+  html[data-theme="dark"] body #pageView .table-container th,
+  html[data-theme="dark"] body #invoiceForm .table-container th,
+  html[data-theme="dark"] body .payments-table th,
+  html[data-theme="dark"] body .expenses-table th,
+  html[data-theme="dark"] body .products-table th {
+    background: var(--surface-muted) !important;
+    color: #c5d0d6 !important;
+    border-bottom-color: var(--border);
+  }
+
+  html[data-theme="dark"] body td,
+  html[data-theme="dark"] body #pageView .table-container tbody td,
+  html[data-theme="dark"] body .products-item-name,
+  html[data-theme="dark"] body .products-item-meta,
+  html[data-theme="dark"] body .products-rate {
+    color: var(--text) !important;
+    border-bottom-color: var(--border);
+  }
+
+  html[data-theme="dark"] body #pageView .table-container tbody tr:hover,
+  html[data-theme="dark"] body #invoiceForm .table-container tbody tr:hover {
+    background: var(--hover) !important;
+  }
+
+  html[data-theme="dark"] body label,
+  html[data-theme="dark"] body #invoiceForm .invoice-form-grid label,
+  html[data-theme="dark"] body .settings-field label,
+  html[data-theme="dark"] body .settings-upload-copy label,
+  html[data-theme="dark"] body h2,
+  html[data-theme="dark"] body h3,
+  html[data-theme="dark"] body #invoiceForm > .content-section h3 {
+    color: var(--text) !important;
+  }
+
+  html[data-theme="dark"] body .required-mark {
+    color: #ffb4ae;
+  }
+
+  html[data-theme="dark"] body .reports-summary-card small,
+  html[data-theme="dark"] body .settings-empty-preview {
+    color: var(--muted);
+  }
+
+  html[data-theme="dark"] body #invoiceForm .invoice-totals > div,
+  html[data-theme="dark"] body #invoiceForm .invoice-totals small,
+  html[data-theme="dark"] body .settings-save-bar p {
+    color: var(--muted) !important;
+  }
+
+  html[data-theme="dark"] body #invoiceForm .invoice-totals > div strong,
+  html[data-theme="dark"] body #invoiceForm .item-taxable {
+    color: var(--text) !important;
+  }
+
+  html[data-theme="dark"] body #invoiceForm .invoice-totals .invoice-grand-total,
+  html[data-theme="dark"] body #invoiceForm .invoice-totals .invoice-grand-total strong {
+    color: var(--primary) !important;
+    border-top-color: var(--border);
+  }
+}
+
+
+@media screen and (max-width: 900px) {
+  html[data-theme="dark"] .menu-toggle {
+    background: var(--surface);
+    color: var(--text);
+    border-color: var(--border);
+  }
+
+  html[data-theme="dark"] table.responsive-table tr {
+    background: var(--surface);
+    border-color: var(--border);
+  }
+
+  html[data-theme="dark"] [data-delete-invoice],
+  html[data-theme="dark"] [data-delete-product],
+  html[data-theme="dark"] [data-delete-expense],
+  html[data-theme="dark"] [data-quote-action="delete"],
+  html[data-theme="dark"] [data-action="delete"],
+  html[data-theme="dark"] .products-delete-button,
+  html[data-theme="dark"] .expense-delete-button {
+    background: var(--danger-bg) !important;
+    border-color: #6a3a36 !important;
+    color: var(--danger) !important;
+  }
+}
+
 @media print {
+  html,
+  html[data-theme="dark"],
+  html[data-theme="light"] {
+    color-scheme: light;
+    --primary: #167653;
+    --primary-dark: #105b40;
+    --primary-light: #e8f5ef;
+    --background: #f6f8fa;
+    --surface: #ffffff;
+    --text: #202b36;
+    --muted: #748091;
+    --border: #e6eaf0;
+    --shadow: 0 2px 12px rgba(25, 40, 55, 0.04);
+  }
+
+  html[data-theme="dark"] body {
+    background: var(--background) !important;
+    color: var(--text) !important;
+  }
+
+  .theme-control {
+    display: none !important;
+  }
+
   .menu-toggle,
   .nav-overlay,
   .sidebar,
@@ -5414,5 +6040,21 @@ img, svg, video {
 
   table.responsive-table td::before {
     content: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.theme-ready[data-theme="dark"] body,
+  html.theme-ready[data-theme="light"] body,
+  html.theme-ready .sidebar,
+  html.theme-ready .stat-card,
+  html.theme-ready .action-card,
+  html.theme-ready .table-container,
+  html.theme-ready .theme-control,
+  html.theme-ready .profile-button,
+  html.theme-ready input,
+  html.theme-ready select,
+  html.theme-ready textarea {
+    transition: none;
   }
 }

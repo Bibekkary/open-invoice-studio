@@ -25,6 +25,7 @@ The screenshots in this README use fictional sample data.
 - **Tax settings.** Record GST registration details, which decide whether new documents add GST, set a default GST rate, and choose whether HSN/SAC codes are required on invoice and quotation lines.
 - **Help and backup.** Read in-app help articles, export a JSON backup, and restore records from a backup file.
 - **Phone and tablet layout.** On smaller screens, a menu button opens navigation and tables are shown as stacked cards.
+- **Light, dark, and system theme.** Choose a colour theme from the top bar. The choice is saved in this browser. Printed invoices, quotations, receipts, and reports stay on a light page.
 
 ## Screenshots
 
@@ -75,7 +76,7 @@ The current application is built with:
 - HTML
 - CSS
 - Vanilla JavaScript
-- Browser `localStorage` for local data persistence
+- Browser `localStorage` for local data persistence and the selected colour theme
 - Browser print windows for invoices, quotations, and receipts
 - CSV download for report exports
 - JSON download and upload for local backups
