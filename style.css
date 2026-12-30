@@ -30,11 +30,6 @@
   --shadow: 0 2px 12px rgba(25, 40, 55, 0.04);
 }
 
-html {
-  color-scheme: light;
-  background: var(--background);
-}
-
 * {
   margin: 0;
   padding: 0;
@@ -4869,6 +4864,7 @@ table:has(#recentInvoices) th {
 @media screen {
   html[data-theme="dark"] {
     color-scheme: dark;
+    background: var(--background);
     --primary: #4dcc96;
     --primary-dark: #3bb584;
     --primary-light: #1b3d30;
@@ -5363,38 +5359,25 @@ table:has(#recentInvoices) th {
   html,
   html[data-theme="dark"],
   html[data-theme="light"] {
-    color-scheme: light !important;
+    color-scheme: light;
     --primary: #167653;
     --primary-dark: #105b40;
     --primary-light: #e8f5ef;
-    --background: #ffffff;
+    --background: #f6f8fa;
     --surface: #ffffff;
-    --surface-muted: #f8faf9;
-    --input-bg: #ffffff;
     --text: #202b36;
     --muted: #748091;
     --border: #e6eaf0;
-    --hover: #f2f6f4;
-    --shadow: none;
+    --shadow: 0 2px 12px rgba(25, 40, 55, 0.04);
   }
 
-  html,
-  body,
   html[data-theme="dark"] body {
-    background: #ffffff !important;
-    color: #202b36 !important;
+    background: var(--background) !important;
+    color: var(--text) !important;
   }
 
-  .theme-control,
-  .sidebar,
-  .topbar,
-  .main-footer {
+  .theme-control {
     display: none !important;
-  }
-
-  .main-content {
-    margin-left: 0;
-    padding: 0;
   }
 }
 

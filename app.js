@@ -2958,7 +2958,7 @@ function applyTheme(preference = readThemePreference()) {
   const root = document.documentElement;
   root.setAttribute("data-theme", theme);
   root.setAttribute("data-theme-preference", preference);
-  root.style.colorScheme = theme;
+  root.style.colorScheme = theme === "dark" ? "dark" : "";
   document.querySelectorAll(".theme-choice").forEach(button => {
     const selected = button.dataset.themeChoice === preference;
     button.setAttribute("aria-checked", selected ? "true" : "false");
