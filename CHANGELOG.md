@@ -8,6 +8,7 @@ This project follows a simple version-based changelog format.
 ## [Unreleased]
 
 ### Added
+- Automated tests for GST calculations, GSTIN checks, payments, numbering, and storage, run by GitHub Actions.
 - Light, Dark, and System colour themes, with a top-bar control, saved browser preference, and live System updates.
 - Dark theme coverage for the workspace screens, forms, tables, and dialogs. Printed invoices, quotations, receipts, and reports stay light.
 
